@@ -5146,7 +5146,9 @@ paths:
     get:
       operationId: drill_collars_trace_retrieve
       description: 'The desurveyed path of this hole through space, computed from
-        its collar and survey stations, served in LABELLED frames: `coordinate_frames`
+        its collar and survey stations: its points are the collar, each survey station
+        and the end of the hole (no fixed spacing; `xyz_at_depth/` gives a position
+        at any depth between them), served in LABELLED frames: `coordinate_frames`
         names each one and where its numbers sit (`served_as`) — `local_grid` (offsets
         from the project grid''s origin, with its base EPSG, origin, rotation and
         direction, and its unit), `base_crs` (the same points in the grid''s base
@@ -12951,18 +12953,37 @@ paths:
         with `not_drawn_because` (its file is in the Trash, was removed, or moved).
         An attached layer is a lineage: `version` is the number it draws now and `versions`
         lists its kept versions newest first (`number`, `current`, `pinned`, `made_at`,
-        `project_file`, `triangles`, `bounds`, and each version''s own `run` and `inputs_changed`);
-        a run filed as the next version of a layer (`replaces`, or an update naming
-        a new file) adds one. `url` is the project''s 3D page. To add, change or remove
-        an attached layer, or to make an older version current or pin one, use the
-        records endpoint with `model: MeshLayer`. `inputs_changed` (null without a
-        run) is a cheap check of the data the run says it pulled: `changed` true when
-        any input may have changed since the run (its records'' last-edited dates
-        are after `pulled_at`, or a constraint set''s fingerprint differs), with `inputs`
-        (each `index`, `what`, `state`: `changed`, `unchanged` or `unknown`). It is
-        a hint, not the exact check: fingerprint the pull yourself before you rebuild.'
+        `project_file`, `triangles`, `bounds`, `inputs_changed`, and its run named
+        by `manifest_sha256` and `filed_by`; ask for ONE layer with `id` and each
+        version carries its own whole `run`; a long list pages with `limit` / `offset`,
+        `count` / `next` / `previous`); a run filed as the next version of a layer
+        (`replaces`, or an update naming a new file) adds one. `url` is the project''s
+        3D page. To add, change or remove an attached layer, or to make an older version
+        current or pin one, use the records endpoint with `model: MeshLayer`. `inputs_changed`
+        (null without a run) is a cheap check of the data the run says it pulled:
+        `changed` true when any input may have changed since the run (its records''
+        last-edited dates are after `pulled_at`, or a constraint set''s fingerprint
+        differs), with `inputs` (each `index`, `what`, `state`: `changed`, `unchanged`
+        or `unknown`). It is a hint, not the exact check: fingerprint the pull yourself
+        before you rebuild.'
       summary: The mesh layers of a project's 3D
       parameters:
+      - in: query
+        name: id
+        schema:
+          type: integer
+        description: Only this mesh layer (each of its kept versions then carries
+          its own whole `run`).
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Layers per page (default 100, at most 500).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Layers to skip (default 0).
       - in: query
         name: project_id
         schema:
@@ -15550,10 +15571,12 @@ paths:
     get:
       operationId: projects_coordinate_system_retrieve
       description: 'The coordinate system every coordinate of the project is read
-        in: the derived `crs_*` copies'' EPSG (`crs_epsg`), the local grid''s proj4
-        string, origin and rotation, and the length units. Point list rows do not
-        repeat it (a record by id does). The native `latitude` / `longitude` of a
-        row are in that ROW''s own `epsg`, never this one.'
+        in: the derived `crs_*` copies'' EPSG (`crs_epsg`), the working grid''s base
+        EPSG under the name the Project `set_coordinate_system` write takes (`base_epsg`;
+        null for a custom grid), the local grid''s proj4 string, origin and rotation,
+        and the length units. Point list rows do not repeat it (a record by id does).
+        The native `latitude` / `longitude` of a row are in that ROW''s own `epsg`,
+        never this one.'
       summary: A project's coordinate system
       parameters:
       - in: path
@@ -28990,10 +29013,6 @@ components:
             * `tangential` - Tangential
             * `average_angle` - Average Angle
             * `radius_curvature` - Radius of Curvature
-        resolution_meters:
-          type: number
-          format: double
-          description: Spacing between trace points (meters)
         trace_data:
           description: 'Desurveyed coordinates: {depths: [...], coords: [[x,y,z],
             ...], method: str, survey_count: int, max_depth: float}'
@@ -29083,10 +29102,6 @@ components:
             * `tangential` - Tangential
             * `average_angle` - Average Angle
             * `radius_curvature` - Radius of Curvature
-        resolution_meters:
-          type: number
-          format: double
-          description: Spacing between trace points (meters)
         survey_count:
           type: integer
           maximum: 2147483647
@@ -31472,6 +31487,13 @@ components:
           nullable: true
         count:
           type: integer
+          description: Every layer the filters match, across all pages.
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
         mesh_layers:
           type: array
           items:
@@ -31480,6 +31502,8 @@ components:
       required:
       - count
       - mesh_layers
+      - next
+      - previous
       - project
       - url
       additionalProperties: false

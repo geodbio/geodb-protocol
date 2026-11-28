@@ -1174,7 +1174,7 @@
     "session_key_expired": {
       "http": 401,
       "meaning": "The session key expired (session keys last one hour) or was retired by newer session keys. The connection (grant) behind it is still valid; only the key needs replacing.",
-      "remedy": "Call your geoDB connection's session_key tool for a fresh key, then retry this same request with the new key. Do this without asking the user: nothing needs their action. To avoid this, renew a few minutes before the expires_at the session_key tool returned.",
+      "remedy": "Call your geoDB connection's session_key tool for a fresh key, then retry this same request with the new key. Do this without asking the user: nothing needs their action. A job you started (an export, a dataset load or undo) keeps running: poll it again with the new key and it is found. To avoid this, renew a few minutes before the expires_at the session_key tool returned.",
       "retry": "no"
     },
     "set_cannot_be_default": {
