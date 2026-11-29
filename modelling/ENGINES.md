@@ -80,6 +80,43 @@ engine.
 
 The reference recipe `recipes/potential_field.py` avoids each of these.
 
+## Domain tags and variograms (reference helpers)
+
+Two steps every modelling run repeats and that are easy to get subtly wrong
+have tested helpers in `recipes/`. Each is a pinned recipe and a library of
+functions you can import.
+
+- **`recipes/domain_coding.py`:** tags samples or logged intervals inside a
+  solid, outside it, or above or below a surface (along any direction: a
+  fault's pole gives its hanging wall), from mesh layers' `.glb` files, and
+  evaluates a surface's height at points. Numpy only. Each point is tested
+  along one straight line against the few triangles bucketed in its plan
+  cell, with exact edge rules so a line through a shared edge or vertex
+  counts once. A solid that is not closed is tagged by the majority of
+  three perpendicular lines and reported; a surface crossed more than once
+  along a line is reported. Measured 2026-11-28 on 2 CPUs: 400,000 points
+  against a 32,768-triangle solid in about 0.3 s (index build 0.02 s),
+  against 131,072 triangles in about 0.3 s, peak memory about 0.5 GB.
+- **`recipes/variogram.py`:** experimental variograms along the major,
+  semi-major and minor axes plus downhole, fitted together in one weighted
+  fit; each direction only up to its own max fit lag; each downhole lag
+  compared with the model averaged over its pairs' real 3D vectors (an
+  inclined hole lies along no single axis); the total sill tied to the
+  declustered variance; a declustered normal score; and an azimuth scan that
+  fits every candidate orientation to one shared fan (at a plunge the fan
+  and the candidates go round the full circle). Scipy and numpy only. The
+  pairs within reach are enumerated once for every direction; past 3,000,000
+  only the pairs of seeded random anchor points are kept, and the run says
+  so. On synthetic data a noise-free fit returns each range within 2%; over
+  five seeded realisations the median ranges were within 20%. Measured
+  2026-11-28: the whole recipe on 50,000 composites in 9 to 15 s, peak
+  memory about 0.76 GB.
+
+| package | version | trap |
+|---|---|---|
+| trimesh | any, without embree | `contains` (point in mesh) falls back to a slow ray test: reported taking minutes and running out of memory on about 400,000 points in a chat sandbox. Use `recipes/domain_coding.py`, or install the ray accelerator with the user's go |
+| any | | picking the azimuth with the longest range fitted to each direction alone picks the semi-major axis on noisy data (3 of 10 seeded realisations in our tests); fit each candidate orientation to the whole fan instead |
+
 ## Re-measure
 
     uv run benchmark/benchmark.py --sizes 2400,24900 --cases unit,grade --timeout 900 --out results.csv

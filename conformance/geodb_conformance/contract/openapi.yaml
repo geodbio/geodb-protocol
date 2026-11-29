@@ -1023,6 +1023,14 @@ paths:
       summary: Assay results as one flat table
       parameters:
       - in: query
+        name: drill_sample_set
+        schema:
+          type: string
+        description: 'Read only the values of the samples in ONE sampling pass (a
+          drill sample set: its id or exact name, from `sets/`), or `all`. `set` is
+          accepted as its alias. Only drill samples sit in a pass, so the values of
+          point and QC samples are left out of a narrowed read. Omitted: every value.'
+      - in: query
         name: element
         schema:
           type: string
@@ -1658,6 +1666,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BillingSummary'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/block-models/:
+    get:
+      operationId: block_models_retrieve
+      description: 'Every block (resource) model drawn as a layer of the project''s
+        3D: `id`, `name`, `origin` (`uploaded` · `ai_made`), `enabled`, `order`, `project_file`
+        (the id of the CSV or Parquet project file it draws; download it with `project-files/{id}/download/`),
+        `format`, `method`, `blocks` (how many), `grid` (`origin`: the lower south-west
+        CORNER of the first cell, `block_size` [dx, dy, dz], `count` [nx, ny, nz],
+        all in the file''s coordinate system `crs_epsg`; `rotation_degrees` 0), `columns`
+        (which file columns were read as the centroid and size), `attributes` (each
+        `name`, `kind` `number` or `category`, `min` / `max`, `missing`, and a category''s
+        `categories`), `bounds_local` (the model''s box in the project''s local grid)
+        and `drawn` (false with `not_drawn_because` when its file is in the Trash,
+        removed, moved or changed). No cell values are served here. `url` is the project''s
+        3D page.'
+      summary: The block models of a project's 3D
+      parameters:
+      - in: query
+        name: id
+        schema:
+          type: integer
+        description: Only this block model.
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Block models per page (default 100, at most 500).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Block models to skip (default 0).
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockModels'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -8074,6 +8175,30 @@ paths:
           type: string
         description: Exact record name (as stored, case-sensitive); several names
           comma-separated. The quick way to find one record.
+      - in: query
+        name: shape
+        schema:
+          type: string
+        description: 'On a merged read (`merge_settings_id` or `assay_config_id`)
+          with `elements`: `modelling` answers flat rows for a modelling run: `name`,
+          `hole`, `depth_from`, `depth_to`, `xyz_from`, `xyz_to`, `xyz_status`, `values`
+          (the merged value of each element asked; null when the sample has none),
+          `units`, `excluded_elements` (the elements asked whose value a QAQC review
+          withholds) and the row''s `excluded` flags, with pages of up to 2,000 rows
+          (`limit`) for up to 8 elements, fewer as more are asked (16,000 values a
+          page, never under 500 rows). A modelling row reads ONE source: laboratory
+          values unless `source_type=field_xrf` is sent (then field-XRF values only);
+          a laboratory read leaves the field-XRF reading rows out. The response states
+          `source_type`, `source_defaulted` (true when no `source_type` was sent)
+          and, when field-XRF values of the elements asked were left out, `field_xrf_left_out`
+          (how many). The default is the full nested row.'
+      - in: query
+        name: elements
+        schema:
+          type: string
+        description: 'On a merged read: only these elements (symbols, comma-separated
+          or repeated), in the nested `assay.elements` (or the composites'') and,
+          with `shape=modelling`, in `values`. Without a merge it is refused.'
       tags:
       - Samples
       security:
@@ -8129,6 +8254,13 @@ paths:
                 type: integer
       summary: List drill samples
       x-protocol-core: true
+      x-response-variants:
+      - when:
+          query: shape
+          equals: modelling
+          callers: grant
+        schema:
+          $ref: '#/components/schemas/PaginatedDrillSampleModellingList'
   /api/v2/drill-samples/{id}/:
     get:
       operationId: drill_samples_retrieve
@@ -9425,6 +9557,16 @@ paths:
           QC types) answers that company; with `scope=company` a project-level list
           answers every project of it this credential can read. A value that names
           no company this credential can read is refused with `invalid_parameter`.'
+      - in: query
+        name: include_trace
+        schema:
+          type: string
+        description: '`true`: each row carries its stored trace (`trace_data`, `geometry_wgs84`,
+          `coordinate_frames`: the shape of `drill-traces/{id}/`) so a project''s
+          traces read in a few pages, not one call per hole. The points are the collar,
+          each survey station and the end of the hole (no fixed spacing); positions
+          between come from `drill-collars/{id}/xyz_at_depth/`. Default: summaries
+          without points.'
       tags:
       - Drill Holes
       security:
@@ -15310,7 +15452,7 @@ paths:
     get:
       operationId: project_health_retrieve
       description: |-
-        geoDB's own checks of a project's stored data, as FINDINGS (it reports, never repairs, never refuses): collars (location, total depth, dip and azimuth range, empty holes), surveys, depths and units (a hole logged in feet stored as metres, a total depth that looks wrong), interval overlaps, gaps and past-depth rows, samples whose lab status lags their linked result, sample numbers reused across holes, assay values sitting exactly on half the detection limit or on the upper limit, QC integrity and empty sets. Start an audit here, then read `qaqc-verdicts/` for the QC verdicts and export only what is left to analyse.
+        geoDB's own checks of a project's stored data, as FINDINGS (it reports, never repairs, never refuses): collars (location, total depth, dip and azimuth range, empty holes), surveys, depths and units (a hole logged in feet stored as metres, a total depth that looks wrong), interval overlaps, gaps and past-depth rows, samples whose lab status lags their linked result, sample numbers reused across holes, assay values sitting exactly on half the detection limit or on the upper limit, QC integrity and empty sets. Before a modelling run, `preset=readiness` answers only whether the project is set up for it (a coordinate system; holes with no survey or dip and azimuth; elevations of unknown source while the project has terrain; collars outside every land holding), as `ready` + `attention` + `clear` with at most 3 examples per check. Start an audit here, then read `qaqc-verdicts/` for the QC verdicts and export only what is left to analyse.
 
         Each finding: `code`, `severity` (`error` / `warning` / `info`), `title`, `subject` (the record type), `count`, up to 10 `examples` (record ids and the customer's own names and numbers) with `total_examples`, `origin` (who made the affected rows, as a ROLE count — `geodb_staff`, `member`, `connector`, `unknown` — never a person), `owner` (`geodb` = geoDB's to fix: a known product gap or a geoDB staff load, so tell the user it is geoDB's, never hand it to them as a to-do; `customer`; `ask` = ask the user), `remedy` and `see_guide`; assay-value findings add `breakdown` by element. `skipped_checks` names any check that could not run (say so; never read its absence as clean). Results are cached for a few minutes (`cached`, `computed_at`).
       summary: Problems in a project's stored data, and whose to fix
@@ -15329,6 +15471,14 @@ paths:
           items:
             type: string
         description: Only findings owned by `geodb`, `customer` or `ask`.
+      - in: query
+        name: preset
+        schema:
+          type: string
+          enum:
+          - readiness
+        description: '`readiness`: the compact setup check described above (takes
+          no `code`, `owner` or `severity`).'
       - in: query
         name: project_id
         schema:
@@ -15653,7 +15803,9 @@ paths:
         says so); `sets` draws a set without framing it. Hand the user `url` (`opens_on`
         says what it shows: the link carries only what differs from the project''s
         default view, looking north-east 30° down); pass on `notices` (traces or terrain
-        still building). Writes nothing; the link grants nothing.'
+        still building; `notice_details` gives a notice that has a cause its `reason_code`
+        and `remedy`, e.g. no elevation model yet). Writes nothing and starts no terrain
+        fetch; the link grants nothing.'
       summary: 'A link to a view of the project: surface=3d (default) or surface=map'
       parameters:
       - in: query
@@ -15721,6 +15873,41 @@ paths:
           a family draws the project''s export set. A set outside this project, deleted
           or never existing reads the same and is not drawn.'
       - in: query
+        name: slice
+        schema:
+          type: string
+        description: '3D: cut the view to a slab: `ns` (north-south), `ew` (east-west),
+          `plan` (level), or a bearing 0-360 (degrees from grid north). With no `angle`,
+          the link looks straight through the slab.'
+      - in: query
+        name: slice_at
+        schema:
+          type: string
+        description: 'Where the slab''s middle passes, in the project LOCAL GRID (the
+          frame a drill sample''s xyz is served in; not base-CRS coordinates). Prefer
+          `hole:<id>`. Else one number (the local-grid x of an `ns` slab, y of an
+          `ew` one, z of a `plan` one) or `x,y,z`. Absent: the middle of the data.
+          A hole outside this project reads as missing; a point far outside the data
+          is not applied (the slab passes through the middle).'
+      - in: query
+        name: slice_dip
+        schema:
+          type: number
+        description: The slab's dip, 0-90 (90 = vertical, the default).
+      - in: query
+        name: slice_outside
+        schema:
+          type: string
+          enum:
+          - fade
+          - hide
+        description: 'What lies outside the slab: drawn faint (default) or hidden.'
+      - in: query
+        name: slice_width
+        schema:
+          type: number
+        description: The slab's thickness in the grid's unit (default 25).
+      - in: query
         name: surface
         schema:
           type: string
@@ -15734,6 +15921,13 @@ paths:
         schema:
           type: string
         description: What the view is about (see above).
+      - in: query
+        name: terrain_opacity
+        schema:
+          type: number
+        description: How opaque the terrain opens, 0 (invisible) to 1 (solid); under
+          1 shows what lies beneath it (grade shells, surfaces). Overrides the see-through
+          a link about targets opens with.
       - in: query
         name: title
         schema:
@@ -17491,8 +17685,8 @@ paths:
         description: 'Only writes with this intent: `create`, `upsert`, `update`,
           `retract`, `restore`, `make_default_set`, `make_export_set`, `qaqc_verdict`,
           `qc_reconnect`, `undo`, `publish`, `set_coordinate_system`, `set_state`,
-          `upload`, `upload_start`, `upload_commit`, `upload_abort`, `unpublish`,
-          `merge`. Any other value is refused with `invalid_parameter`.'
+          `fetch_terrain`, `upload`, `upload_start`, `upload_commit`, `upload_abort`,
+          `unpublish`, `merge`. Any other value is refused with `invalid_parameter`.'
       - in: query
         name: limit
         schema:
@@ -23413,6 +23607,37 @@ components:
     BlankEnum:
       enum:
       - ''
+    BlockModels:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        url:
+          type: string
+          nullable: true
+        count:
+          type: integer
+          description: Every block model the filters match, across all pages.
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        block_models:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - block_models
+      - count
+      - next
+      - previous
+      - project
+      - url
+      additionalProperties: false
     CertificateRead:
       type: object
       description: 'One laboratory job: who analysed what, when, and in what state.'
@@ -25328,7 +25553,8 @@ components:
           description: '{"model": "Certificate", "id": <the certificate''s id>} as
             a JSON string: link the document (the laboratory''s file for that job)
             to that certificate (same project) in this request. The category then
-            defaults to CT.'
+            defaults to CT. Or {"model": "Submittal", "id": <the submittal''s id>}
+            for a submittal''s own file (category OT unless sent).'
         dry_run:
           type: boolean
           default: false
@@ -38222,6 +38448,20 @@ components:
           type: array
           items:
             type: string
+        ready:
+          type: boolean
+          description: '`preset=readiness` only.'
+        attention:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: '`preset=readiness` only: the checks that found something.'
+        clear:
+          type: array
+          items:
+            type: string
+          description: '`preset=readiness` only: the checks that found nothing.'
         see_guide:
           type: array
           description: The guide sections that change how this answer should be read
@@ -38353,6 +38593,13 @@ components:
           type: array
           items:
             type: string
+        notice_details:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: 'Present only when a notice has a cause to name: `{notice,
+            reason_code, remedy}` (`terrain_not_fetched`, `terrain_no_project_area`).'
         setup:
           type: object
           additionalProperties: {}
@@ -42862,6 +43109,417 @@ components:
       - code
       - field
       - detail
+      additionalProperties: false
+    DrillSampleModelling:
+      type: object
+      description: 'One flat sample row of a modelling read (`shape=modelling`, grant
+        callers): the sample, its hole, its interval, its desurveyed ends and the
+        MERGED value of each element asked, nothing else.'
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        hole:
+          type: string
+          description: The hole's name.
+        depth_from:
+          type: number
+          nullable: true
+        depth_to:
+          type: number
+          nullable: true
+        xyz_from:
+          type: array
+          nullable: true
+          items:
+            type: number
+          description: 'Desurveyed [x, y, z] on the project local grid (null when
+            the hole has no usable trace: see `xyz_status`).'
+        xyz_to:
+          type: array
+          nullable: true
+          items:
+            type: number
+          description: 'Desurveyed [x, y, z] on the project local grid (null when
+            the hole has no usable trace: see `xyz_status`).'
+        xyz_status:
+          allOf:
+          - $ref: '#/components/schemas/XyzStatusEnum'
+          description: 'Why the positions are what they are: `ok` — both ends desurveyed;
+            `no_trace` — the hole has no computed trace, or its trace does not reach
+            this depth (the end it reaches is still sent; the WGS84 twins need both
+            ends); `no_local_grid` — the project has no local grid, so nothing can
+            be placed; `not_requested` — the read asked `include_xyz=false`; `failed`
+            — the collar could not be placed on the grid (no collar position, or a
+            transform error).'
+          readOnly: true
+        values:
+          type: object
+          additionalProperties:
+            type: number
+            nullable: true
+          description: 'The merged value of each requested element (null: none on
+            this sample, or withheld: see `excluded_elements`).'
+        units:
+          type: object
+          additionalProperties:
+            type: string
+            nullable: true
+          description: The units of each merged value.
+        excluded:
+          type: boolean
+          description: 'True when a QAQC review WITHHOLDS this row from results by
+            default: it is returned only so you can explain why it is missing. Never
+            average, plot or report a flagged row as a result.'
+        excluded_reason:
+          type: string
+          nullable: true
+          enum:
+          - certificate_rejected
+          - certificate_superseded
+          - certificate_pending_approval
+          - null
+          description: 'Why the row is withheld, or null when it is not. `certificate_rejected`:
+            its certificate failed QAQC review. `certificate_superseded`: its certificate
+            was replaced by a re-assay — read `superseded_by` on the certificate for
+            the job that carries the live values. `certificate_pending_approval`:
+            the project requires QAQC approval before results are used and this certificate''s
+            review is still pending.'
+        excluded_by_certificate:
+          type: object
+          nullable: true
+          description: The certificate whose review withholds this row — name it when
+            you explain the gap. Usually the row's own certificate; on a merged row
+            it can be the rejected job that produced the values. Null when the row
+            is not withheld.
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        excluded_elements:
+          type: array
+          items:
+            type: string
+          description: 'The requested elements whose value on this sample a QAQC review
+            withholds: null in `values` for that reason, not because nothing was measured.'
+        set_id:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: 'The set this row is in (a NULL-set row: its project''s default
+            set). With set=all the rows of every set are listed; sets overlap and
+            are never merged.'
+        set_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of `set_id`.
+        project_id:
+          type: integer
+          readOnly: true
+          description: The project this record is in (a credential may read several;
+            GET /api/v2/grant-context/ names them).
+        origin:
+          type: string
+          readOnly: true
+          enum:
+          - geodb_staff
+          - member
+          - connector
+          - unknown
+          description: 'Who made this row, as a role (never a person): `geodb_staff`
+            = loaded by a geoDB staff account, not the project''s own team (a problem
+            in such rows is geoDB''s to fix: report it to geoDB, never as the customer''s
+            to-do); `member` = made by the project''s own team (web, import or field
+            app); `connector` = written through the API with a key (an AI or app);
+            `unknown` = the account that made it is gone. Not sent on `compact=1`
+            rows.'
+        created_by_name:
+          type: string
+          readOnly: true
+          nullable: true
+          description: 'The full name of the person who made this row; "a project
+            member" when no name is on file; "geoDB staff" for a geoDB staff account;
+            null when no one is on file. Sent only to a person''s own connection:
+            null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        last_edited_by_name:
+          type: string
+          readOnly: true
+          nullable: true
+          description: 'The full name of the person who last edited this row; "a project
+            member" when no name is on file; "geoDB staff" for a geoDB staff account;
+            null when no one is on file. Sent only to a person''s own connection:
+            null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+      required:
+      - id
+      - name
+      - hole
+      - values
+      - units
+      - excluded_elements
+      additionalProperties: false
+    PaginatedDrillSampleModellingList:
+      type: object
+      description: 'A page of modelling rows (`drill-samples/?shape=modelling`): the
+        list envelope, the rows and the statement of the source they read.'
+      properties:
+        count:
+          type: integer
+          example: 123
+          nullable: true
+          description: Total rows the list answers. Null when the request sent `skip_count=1`,
+            and on `assay-results/` pages after the first (read the total from the
+            first page).
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DrillSampleModelling'
+        deleted_ids:
+          type: array
+          items:
+            type: integer
+          description: Ids of records soft-deleted on the server, so a client can
+            remove them locally. Returned on the FIRST page (no `offset`, or `offset=0`)
+            and on any request that sends `deleted_since`; later pages carry an empty
+            array. Union them across pages — removal is idempotent.
+        deleted_since_applied:
+          type: string
+          nullable: true
+          description: Echo of the `deleted_since` value actually applied, or null
+            when none was applied.
+        sync_timestamp:
+          type: string
+          format: date-time
+          description: Server time this page was built. Pass it as the next pull's
+            `deleted_since` / `modified_since`.
+        modified_since_applied:
+          type: string
+          nullable: true
+          description: Echo of the `modified_since` value applied. Present only when
+            the request sent `modified_since`.
+        limit_clamped:
+          type: object
+          description: 'Present only when the request asked for more rows per page
+            than this list serves: `asked` is the `limit` sent, `served` the page
+            size used (500; 2,000 on `assay-results/` and on `drill-samples/` rows
+            without `expand=assay`). Page on with `next`, or by `offset` in steps
+            of `served`.'
+          properties:
+            asked:
+              type: integer
+            served:
+              type: integer
+          required:
+          - asked
+          - served
+        withheld:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: integer
+          description: 'What this list''s DEFAULT filters left out, as counts, so
+            a gap is never silent. The counts cover the whole list, not one page:
+            they are sent on the FIRST page (no `offset`, or `offset=0`) and later
+            pages carry null. `soft_deleted`: rows deleted on the server (their ids
+            are in `deleted_ids`). `qaqc_excluded` (assays, QC samples): rows withheld
+            by a QAQC review — a rejected or superseded certificate, or one pending
+            approval where the project requires it; present only when this response
+            left them out (ask again with `include_excluded=true` to see them, each
+            flagged with why). `planned` (QC samples): planned bags not yet collected,
+            held back unless you filter by `lab_status`. `sample_trashed` (assays,
+            assay-results — in assay records): assays whose sample is in the Trash
+            (kept, re-linked on restore); ask again with `include_trashed_samples=true`
+            to see them, flagged. `qaqc_excluded_and_sample_trashed`: assays withheld
+            for BOTH reasons, counted here once and in neither bucket above (the buckets
+            add up to what the list left out). Mention these when you summarise: a
+            count or a pass rate over this list is a count over what is here.'
+          properties:
+            soft_deleted:
+              type: integer
+            qaqc_excluded:
+              type: integer
+            planned:
+              type: integer
+            sample_trashed:
+              type: integer
+            qaqc_excluded_and_sample_trashed:
+              type: integer
+          required:
+          - soft_deleted
+        merge_settings:
+          type: object
+          nullable: true
+          description: 'The merge settings this response APPLIED to turn several assay
+            values of one element into one: present only when the read merged. `id`
+            / `name` (null id: the built-in default — the project has none on file),
+            `strategy` (high | low | average), `units` (what every value was converted
+            to; an element override may name its own), `below_detection` (how a below-detection
+            result was substituted), `over_range` (an over-range result is used at
+            its limit, unflagged), `element_overrides`. Choose other settings with
+            `merge_settings_id`; read raw values at `assay-results/`.'
+          properties:
+            id:
+              type: integer
+              nullable: true
+            name:
+              type: string
+            is_project_default:
+              type: boolean
+              nullable: true
+            read:
+              type: string
+              enum:
+              - sample
+              - export
+              - intercepts
+              description: 'Which merge this describes: `sample` (sample lists and
+                composites — always one merged value per element), `export` (shaped
+                by `merge_mode`), `intercepts`.'
+            merge_mode:
+              type: string
+              enum:
+              - merged
+              - unmerged
+              - both
+              description: The settings' export shape (applies to exports only).
+            applies_as:
+              type: string
+            strategy:
+              type: string
+              nullable: true
+              description: null when nothing is merged (an unmerged export).
+            strategy_detail:
+              type: string
+            units:
+              type: string
+              nullable: true
+            unit_conversion:
+              type: string
+            columns:
+              type: object
+              description: 'Exports: the column name patterns (`{element}`, `{units}`,
+                `{strategy}`, `{method}`).'
+              properties:
+                patterns:
+                  type: array
+                  items:
+                    type: string
+            below_detection:
+              type: object
+              properties:
+                handling:
+                  type: string
+                  enum:
+                  - half_detection_limit
+                  - detection_limit
+                  - custom
+                  - zero
+                  - 'null'
+                multiplier:
+                  type: number
+                detail:
+                  type: string
+                no_detection_limit:
+                  type: string
+            no_detection_limit:
+              type: object
+              nullable: true
+              description: 'null when every below-detection result has a detection
+                limit to resolve. Otherwise the (method, element) PAIRS (not rows)
+                whose below-detection results have none: exports and intercept tables
+                write them as 0 (they look like real zeros); sample reads, composites,
+                3D and maps leave them out. Tell the user the pairs and offer to set
+                the limits (`remedy`); never guess a detection limit.'
+              properties:
+                code:
+                  type: string
+                  enum:
+                  - no_detection_limit
+                pairs:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      method_id:
+                        type: integer
+                        nullable: true
+                      method:
+                        type: string
+                        nullable: true
+                      element:
+                        type: string
+                      values:
+                        type: integer
+                        description: How many below-detection results the pair has.
+                pairs_total:
+                  type: integer
+                  description: All such pairs (`pairs` lists the first 25).
+                detail:
+                  type: string
+                remedy:
+                  type: string
+            over_range:
+              type: string
+            element_overrides:
+              type: array
+              items:
+                type: object
+                properties:
+                  element:
+                    type: string
+                  strategy:
+                    type: string
+                  units:
+                    type: string
+                  digestion_filter:
+                    type: integer
+                    nullable: true
+                  finish_filter:
+                    type: integer
+                    nullable: true
+        source_type:
+          type: string
+          nullable: true
+          description: 'The one source this page reads: `lab` (laboratory values)
+            unless `source_type=field_xrf` was sent.'
+        sources_used:
+          type: array
+          items:
+            type: string
+          description: The sources the values on this page came from (empty when the
+            page has no value).
+        source_defaulted:
+          type: boolean
+          description: True when the request named no `source_type`.
+        field_xrf_left_out:
+          type: object
+          description: Present on a laboratory read only when field-XRF values of
+            the elements asked were left out (counted over the whole read, not the
+            page).
+          properties:
+            values:
+              type: integer
+            samples:
+              type: integer
+            read_with:
+              type: string
+      required:
+      - results
+      - source_type
+      - sources_used
+      - source_defaulted
       additionalProperties: false
     Error:
       type: object

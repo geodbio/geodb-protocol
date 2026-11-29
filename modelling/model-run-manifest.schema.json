@@ -368,6 +368,41 @@
       "minLength": 1,
       "maxLength": 4000,
       "description": "What the result is not. Always present, for example \"An interpolated surface for visualisation, not a mineral resource estimate.\""
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fitted"
+      ],
+      "description": "Optional. A model run (variogram, validation, estimate_report) that was attempted but did not produce a fitted result is still filed, so the attempt and its reason are on record: {\"fitted\": false, \"reason\": \"...\"}. The kind's fitted-result parameters are then not required. Left out, the run is a fitted result.",
+      "properties": {
+        "fitted": {
+          "type": "boolean",
+          "description": "false: attempted, not fitted."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Why it did not fit, in plain words (required when fitted is false)."
+        }
+      },
+      "if": {
+        "properties": {
+          "fitted": {
+            "const": false
+          }
+        },
+        "required": [
+          "fitted"
+        ]
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
     }
   },
   "if": {
@@ -406,13 +441,36 @@
   "allOf": [
     {
       "if": {
-        "properties": {
-          "kind": {
-            "const": "variogram"
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "variogram"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
           }
-        },
-        "required": [
-          "kind"
         ]
       },
       "then": {
@@ -542,13 +600,36 @@
     },
     {
       "if": {
-        "properties": {
-          "kind": {
-            "const": "validation"
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "validation"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
           }
-        },
-        "required": [
-          "kind"
         ]
       },
       "then": {
@@ -591,13 +672,36 @@
     },
     {
       "if": {
-        "properties": {
-          "kind": {
-            "const": "estimate_report"
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "estimate_report"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
           }
-        },
-        "required": [
-          "kind"
         ]
       },
       "then": {

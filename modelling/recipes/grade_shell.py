@@ -297,13 +297,21 @@ def pull_inputs(p, snapshot=None):
 
 
 def sample_grades(p, values):
-    """``{sample id: grade in the cutoff's units}`` and what was assumed."""
-    target = TO_PPM[p['units'].lower()]
+    """``{sample id: value in the run's units}`` and what was assumed. Units
+    are read trimmed and in any case (" PPM" is ppm); a value in a unit not
+    in ``TO_PPM`` is left out and counted (``unknown_units``, the names in
+    ``unknown_unit_names``); a sample with several results keeps one by
+    ``merge_strategy`` (``merged`` counts them). This function and
+    :func:`values_check` are the same in every reference recipe that reads
+    laboratory values: change them together."""
+    target = TO_PPM[str(p['units']).strip().lower()]
     grades, notes = {}, {'below_detection': 0, 'below_detection_no_limit': 0, 'unknown_units': 0, 'merged': 0}
+    unknown = set()
     for v in values:
-        factor = TO_PPM.get(str(v['units'] or '').lower())
+        factor = TO_PPM.get(str(v['units'] or '').strip().lower())
         if factor is None:
             notes['unknown_units'] += 1
+            unknown.add(str(v['units'] or '').strip() or 'none')
             continue
         value = float(v['value'])
         if v['below_detection'] and p['bdl'] == 'half':
@@ -318,7 +326,19 @@ def sample_grades(p, values):
             notes['merged'] += 1
             value = max(value, grades[v['sample_id']]) if p['merge_strategy'] == 'high' else grades[v['sample_id']]
         grades[v['sample_id']] = value
+    notes['unknown_unit_names'] = sorted(unknown)[:20]
     return grades, notes
+
+
+def values_check(assumed):
+    """The check on the values read: none left out for an unknown unit (and
+    how many samples had several results, one kept)."""
+    unknown = assumed['unknown_units']
+    return {'name': 'values_units_known', 'pass': unknown == 0,
+            'detail': (f'{unknown} values in units not recognised ({", ".join(assumed["unknown_unit_names"])}) were '
+                       f'left out (units known: {", ".join(sorted(TO_PPM))}); ' if unknown else
+                       'every value is in a known unit; ')
+                      + f'{assumed["merged"]} samples had several results (one kept by merge_strategy)'}
 
 
 def composites(p, samples, grades):
@@ -653,11 +673,12 @@ def disclosure(p, assumed, how):
         'metal_removed': 'none (no capping)',
         'declustering': 'none (a shell is drawn, no mean is reported)',
         'transform': p['transform'],
-        'below_detection': f'{p["bdl"]} the detection limit where one is on file '
-                           f'({assumed.get("below_detection", 0)} values); '
-                           f'{assumed.get("below_detection_no_limit", 0)} below-detection values had no limit '
-                           f'on file and were left out',
-        'assumptions': [f'several results for one sample: the {p["merge_strategy"]} is kept',
+        'below_detection': (f'half the detection limit ({assumed.get("below_detection", 0)} values; '
+                            f'{assumed.get("below_detection_no_limit", 0)} had no limit on file and took half the '
+                            f'reported value)' if p['bdl'] == 'half' else 'the reported value'),
+        'assumptions': [f'several results for one sample: the {p["merge_strategy"]} is kept '
+                        f'({assumed.get("merged", 0)} samples had more than one)',
+                        f'{assumed.get("unknown_units", 0)} values in units not recognised were left out',
                         f'points closer than {p["merge_tol"] if p["merge_tol"] is not None else p["composite_length"] / 4.0:g} m are merged'],
         'limitations': ['an interpolated surface for visualisation, not a mineral resource estimate',
                         'no geological domain constrains the interpolation'],
@@ -703,7 +724,7 @@ def main(argv):
     missing = [key for key in ('project', 'element', 'cutoff') if p[key] is None]
     if missing:
         raise SystemExit(f'Set {", ".join(missing)} in the parameters file (the user confirms the cutoff).')
-    if str(p['units']).lower() not in TO_PPM:
+    if str(p['units']).strip().lower() not in TO_PPM:
         raise SystemExit(f'"units" must be one of {", ".join(sorted(TO_PPM))}.')
     p['cutoff'] = float(p['cutoff'])
     with open(os.path.abspath(__file__), encoding='utf-8') as handle:
@@ -750,6 +771,7 @@ def main(argv):
     unit = 'feet' if scale > 2 else 'metres'
     checks = run_checks(p, vertices, faces, volume, points, composite_values, field, origin, cell, level, glb,
                         unit, scale)
+    checks.append(values_check(assumed))
     checks.append(environment_check(env))
     for check in checks:
         say(f'check {check["name"]}: {"pass" if check["pass"] else "FAIL"}: {check.get("detail", "")}')
