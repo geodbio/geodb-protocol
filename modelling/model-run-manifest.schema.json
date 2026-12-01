@@ -29,12 +29,12 @@
         "grade_shell",
         "surface",
         "solid",
+        "block_model",
         "variogram",
         "validation",
-        "estimate_report",
-        "block_model"
+        "estimate_report"
       ],
-      "description": "What the run made. A mesh layer (model MeshLayer) takes grade_shell, surface or solid. A model run that draws nothing (model ModelRun) takes variogram, validation or estimate_report. block_model cannot be filed yet."
+      "description": "What the run made. A mesh layer (model MeshLayer) takes grade_shell, surface or solid. A block model (model BlockModel) takes block_model. A model run that draws nothing (model ModelRun) takes variogram, validation or estimate_report."
     },
     "title": {
       "type": "string",
@@ -54,7 +54,7 @@
         "null"
       ],
       "minimum": 1,
-      "description": "The id of the mesh layer (a mesh kind) or of the model run of the same kind (variogram, validation, estimate_report) this run is the next version of, or null."
+      "description": "The id of the mesh layer (a mesh kind), of the block model (block_model) or of the model run of the same kind (variogram, validation, estimate_report) this run is the next version of, or null."
     },
     "inputs": {
       "type": "array",
@@ -274,7 +274,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 50,
-            "description": "What the file is. \"mesh\" is the .glb a mesh layer draws; \"figure\" an image; \"table\" a table; \"snapshot\" the input snapshot of one pull (a Parquet file)."
+            "description": "What the file is. \"mesh\" is the .glb a mesh layer draws; \"block_model\" the CSV or Parquet file a block model draws (one row per block); \"figure\" an image; \"table\" a table; \"snapshot\" the input snapshot of one pull (a Parquet file)."
           },
           "sha256": {
             "type": "string",
@@ -750,6 +750,39 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "block_model"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "outputs": {
+            "contains": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "const": "block_model"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "minContains": 1,
+            "maxContains": 1
           }
         }
       }

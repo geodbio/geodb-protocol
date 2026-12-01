@@ -301,19 +301,19 @@
     },
     "block_model_duplicate_cells": {
       "http": 400,
-      "meaning": "(per row) Two or more rows fall in the same grid cell: a sub-blocked model, or the same blocks twice.",
+      "meaning": "(per row) Two or more rows fall in the same grid cell, or (a sub-blocked model) two blocks overlap: the same blocks twice, or a parent block AND its sub-blocks. A model drawn at true size is checked exactly; one drawn regularised (see `block_model_regularised`) is refused for the same block twice or a parent whose blocks hold more than its volume, but two blocks that overlap only in part without overfilling their parent are not detected there.",
       "remedy": "Export one row per parent block (regularised), upload it and draw that file.",
       "retry": "no"
     },
     "block_model_not_regular": {
       "http": 400,
-      "meaning": "(per row) The block centroids do not sit on one regular grid with the stated block size along the coordinate system's east, north and up axes: the model may be rotated or sub-blocked, or the block size is wrong. Only a regular, unrotated grid is drawn for now.",
-      "remedy": "Check the block size; export the model regularised to its parent blocks in the project's coordinate system, or tell the user a rotated model cannot be drawn yet.",
+      "meaning": "(per row) The block centroids do not sit on one grid with the stated block size along the coordinate system's east, north and up axes, or along the model's own axes when a `rotation` was given: the model may be rotated (and no or a wrong azimuth was stated), or the block size is wrong. Dip and plunge are not read.",
+      "remedy": "Check the block size; for a rotated model give `rotation` {\"azimuth\": degrees} (the bearing of the model's Y axis, clockwise from north, as the modelling package states it); a model with dip or plunge is exported unrotated.",
       "retry": "no"
     },
     "block_model_subblocked": {
       "http": 400,
-      "meaning": "(per row) The blocks are not all one size (a sub-blocked model). Only a regular grid is drawn for now.",
+      "meaning": "(per row) The blocks are not all one size and are not a sub-blocked model this reader draws: a block size does not divide the largest (parent) block size a whole number of times, a sub-block does not sit on its parent's grid of sub-blocks or crosses the edge of its parent, or there are more than 1,000 sizes. Sub-blocked models whose sizes divide the parent are drawn (at true size, or regularised to the parent past 8 sub-blocks a side: see `block_model_regularised`).",
       "remedy": "Export the model regularised to its parent block size (most modelling packages do this on export), upload that file and draw it.",
       "retry": "no"
     },
@@ -325,7 +325,7 @@
     },
     "block_model_unreadable": {
       "http": 400,
-      "meaning": "(per row) The project file could not be read as a block model: it is not a CSV (with a header row) or a Parquet file, or its bytes do not parse as one.",
+      "meaning": "(per row) The project file could not be read as a block model: it is not a CSV (with a header row), a Parquet file or an OMF v1 file, or its bytes do not parse as one (an OMF file whose arrays hold more or fewer values than its grid states is unreadable).",
       "remedy": "Export the block model as one CSV or Parquet file with one row per block and a header row (block centroid X, Y, Z, the block size, then the attributes), upload it as a project file, and draw that file.",
       "retry": "no"
     },
@@ -783,6 +783,24 @@
       "http": 400,
       "meaning": "(per row) An update sent null for a field that cannot be emptied (it must always hold a value, or one of its choices). Named in `offending.fields`. Nothing on the row was written.",
       "remedy": "Send a value (GET /api/v2/records/describe/<Model>/ lists the choices), or leave the field out to keep it as it is.",
+      "retry": "no"
+    },
+    "omf_element": {
+      "http": 400,
+      "meaning": "(per row) The OMF file holds no element of the kind asked for (a block model, or a surface), holds several and none was named, or the element named is not in it or is of another kind. `offending.elements` lists the file's elements (name, kind, uid).",
+      "remedy": "Name the element to draw with `element` (its name, or its uid when two share a name), choosing one of the kind asked for from `offending.elements`.",
+      "retry": "no"
+    },
+    "omf_not_placeable": {
+      "http": 400,
+      "meaning": "(per row) The OMF element cannot be placed honestly in the project: its grid is tilted (dip or plunge: only a turn about the vertical is read), mirrored or skewed, its axes are not unit vectors, or the file states its units as other than the project coordinate system's length unit. OMF states no coordinate system: its coordinates are read in the project's own.",
+      "remedy": "Export the model unrotated (or turned about the vertical only), in the project's coordinate system and length unit (read projects/<id>/coordinate-system/), upload it and draw that file.",
+      "retry": "no"
+    },
+    "omf_unreadable": {
+      "http": 400,
+      "meaning": "(per row) The project file could not be read as an OMF v1 file (the layout the omf 1.0 package writes: a header, zlib arrays, a JSON description), or a surface in it is not shaped as OMF v1 says (a triangle naming a vertex it does not have, an array of another length).",
+      "remedy": "Export the model again as OMF (v1, as Leapfrog, Datamine and Vulcan write it), upload it and draw that file; or export the surface as a .glb file and draw that.",
       "retry": "no"
     },
     "org_key_writes_closed": {
@@ -1312,6 +1330,16 @@
     "block_model_column_skipped": {
       "meaning": "(per-row warning) A column of the block model was left out of what can be coloured: its values are neither numbers nor text, it has too many different text values to colour by, or the file has more attribute columns than are kept. The rest was drawn.",
       "remedy": "Tell the user which columns were left out and why; nothing else is needed.",
+      "retry": "no"
+    },
+    "block_model_regularised": {
+      "meaning": "(per-row warning) The block model is sub-blocked more finely than 8 sub-blocks a parent side (or its finest sub-blocks would make too large a grid for the viewer: more than about 67 million finest cells, or 32 a block when that is more), so it is drawn regularised to its parent blocks: each parent shows the volume-weighted mean of a number and the category covering most of its volume. The file is unchanged; the layer says so on its row.",
+      "remedy": "Tell the user the model is drawn at parent-block resolution and why; to see the sub-blocks, export a coarser sub-blocking or a cropped model.",
+      "retry": "no"
+    },
+    "block_model_without_run": {
+      "meaning": "(per-row warning) The block model draws a file with no run filed for it: no manifest and no recipe, so nobody can see how it was made or make it again on newer data. The block model was made as sent. On an update that drew another file, the run of the previous file was taken off it (its files stay project files).",
+      "remedy": "File the run: send an update of the block model with `run` (the manifest of kind block_model and the recipe that made this file; guide topic 3d-meshes, \"Block models\"). If the model was not made by a script you can file, tell the user it carries no record of how it was made.",
       "retry": "no"
     },
     "catalog_entry_created": {

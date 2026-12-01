@@ -1717,20 +1717,32 @@ paths:
         (the id of the CSV or Parquet project file it draws; download it with `project-files/{id}/download/`),
         `format`, `method`, `blocks` (how many), `grid` (`origin`: the lower south-west
         CORNER of the first cell, `block_size` [dx, dy, dz], `count` [nx, ny, nz],
-        all in the file''s coordinate system `crs_epsg`; `rotation_degrees` 0), `columns`
-        (which file columns were read as the centroid and size), `attributes` (each
-        `name`, `kind` `number` or `category`, `min` / `max`, `missing`, and a category''s
-        `categories`), `bounds_local` (the model''s box in the project''s local grid)
-        and `drawn` (false with `not_drawn_because` when its file is in the Trash,
-        removed, moved or changed). No cell values are served here. `url` is the project''s
-        3D page.'
+        all in the file''s coordinate system `crs_epsg`; `rotation_degrees`, the grid''s
+        X axis counter-clockwise from east, and `azimuth` when a rotation was stated;
+        `subblocks` for a sub-blocked model: `drawn` `true_size` (the grid is the
+        finest sub-block grid) or `regularised` (one block a parent), `parent_size`,
+        `parent_count`, `ratio`), `columns` (which file columns were read as the centroid
+        and size), `attributes` (each `name`, `kind` `number` or `category`, `min`
+        / `max`, `missing`, and a category''s `categories`), `bounds_local` (the model''s
+        box in the project''s local grid) and `drawn` (false with `not_drawn_because`
+        when its file is in the Trash, removed, moved or changed). `run` is how an
+        AI-made block model was produced, or null when none was filed (the same digest
+        as a mesh layer''s run, its table''s hash as `block_model_sha256`). A block
+        model is a lineage: `version` is the number it draws now and `versions` its
+        kept versions newest first (ask for ONE with `id` and each version carries
+        its own whole `run`); `inputs_changed` (null without a run) is the cheap check
+        that the data its run pulled may have changed. No cell values are served here:
+        read them with `block-models/{id}/cells/`. `url` is the project''s 3D page.
+        To add, change or remove one, or to make a kept version current or pin one,
+        use the records endpoint with `model: BlockModel`.'
       summary: The block models of a project's 3D
       parameters:
       - in: query
         name: id
         schema:
           type: integer
-        description: Only this block model.
+        description: Only this block model (each of its kept versions then carries
+          its own whole `run`).
       - in: query
         name: limit
         schema:
@@ -1759,6 +1771,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockModels'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/block-models/{id}/cells/:
+    get:
+      operationId: block_model_cells
+      description: 'The blocks of one block model (`block-models/` lists them) that
+        pass every filter given: `range` `NAME:min:max` on a number attribute (repeat
+        it for several; either bound may be left empty; inclusive; a block missing
+        the value never passes), `category` `NAME:value` on a category attribute (repeat
+        it: any of the values), `box` `x0,y0,z0,x1,y1,z1` in the project''s LOCAL
+        grid (the block''s centre inside, edges included; `bounds_local` on `block-models/`
+        is the model''s own box), `attributes` (comma-separated names: the attributes
+        returned; default all). Answers `blocks` (the model''s), `matched`, `volume`
+        (of the matched blocks, in the file''s units cubed), `extent_file` (the matched
+        block centres'' box in the file''s coordinate system, null when none match),
+        `attributes` (per returned attribute over the matched blocks: a number''s
+        `count`, `missing`, `min`, `max`, `mean` and `volume_weighted_mean`; a category''s
+        `counts` per value and `missing`), `filter` (as applied), `block_model` (id,
+        name, blocks, grid as on `block-models/`), `source_file` (the project file
+        the model was read from: `id` and `download_path`, the existing project-file
+        download) and `cells`: with `cells=true` (the default) and at least one match,
+        a Parquet file of the matching blocks (`rows`, `columns`, `job_id`, `status_path`
+        and `download_path`, the export doors that serve it to this caller only for
+        72 hours, and for an AI connection `download_url`, a signed link valid until
+        `link_expires_at`). Its columns: `cell_i`, `cell_j`, `cell_k` (the block''s
+        indices on the grid `grid.count` describes, along the model''s own axes),
+        `centroid_x/y/z` (the block''s centre in the file''s coordinate system `grid.crs_epsg`),
+        `size_x/y/z` (its size in the file''s units; a sub-block''s own) and one column
+        per returned attribute as stored for the 3D (numbers as 32-bit floats, categories
+        as text; null = missing); the file''s `geodb` metadata says the same. Past
+        5,000,000 matching blocks `cells` holds `withheld` (`block_model_cells_too_many`)
+        and the figures still cover every match. A read that would walk more than
+        2 GB of stored values is refused (`block_model_read_too_large`: name fewer
+        attributes). A model whose file is in the Trash, removed, moved or changed
+        is refused (`block_model_not_drawn`).'
+      summary: A block model's cells, filtered (figures inline, the cells as Parquet)
+      parameters:
+      - in: query
+        name: attributes
+        schema:
+          type: string
+        description: 'Comma-separated attribute names returned (default: all).'
+      - in: query
+        name: box
+        schema:
+          type: string
+        description: x0,y0,z0,x1,y1,z1 in the project's local grid.
+      - in: query
+        name: category
+        schema:
+          type: array
+          items:
+            type: string
+        description: NAME:value on a category attribute (repeatable).
+      - in: query
+        name: cells
+        schema:
+          type: boolean
+        description: Write the matching cells as a Parquet file (default true; false
+          = the figures only).
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: project
+        schema:
+          type: integer
+        description: The project (needed when the key reads several).
+      - in: query
+        name: range
+        schema:
+          type: array
+          items:
+            type: string
+        description: NAME:min:max on a number attribute (repeatable).
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockModelCells'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -23607,6 +23748,55 @@ components:
     BlankEnum:
       enum:
       - ''
+    BlockModelCells:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        block_model:
+          type: object
+          additionalProperties: {}
+        source_file:
+          type: object
+          additionalProperties: {}
+        blocks:
+          type: integer
+        matched:
+          type: integer
+        volume:
+          type: number
+          format: double
+        extent_file:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+          nullable: true
+        attributes:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        filter:
+          type: object
+          additionalProperties: {}
+        cells:
+          type: object
+          additionalProperties: {}
+      required:
+      - attributes
+      - block_model
+      - blocks
+      - extent_file
+      - filter
+      - matched
+      - project
+      - source_file
+      - volume
+      additionalProperties: false
     BlockModels:
       type: object
       properties:
