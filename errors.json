@@ -7,6 +7,12 @@
     "maybe": "A transient or state-dependent refusal. Safe to retry later; not guaranteed to succeed."
   },
   "reason_codes": {
+    "ai_access_off": {
+      "http": 401,
+      "meaning": "The person this connection acts for does not have the \"AI access\" permission on any project it reaches (checked only while AI access is enforced).",
+      "remedy": "Ask a project admin or a company manager to give the person the \"AI access\" permission on the project (the member screen), then try again.",
+      "retry": "no"
+    },
     "already_undone": {
       "http": 409,
       "meaning": "This write has already been undone.",
