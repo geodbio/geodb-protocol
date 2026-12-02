@@ -23281,6 +23281,14 @@ components:
       - qaqc_status
       - source_type
       - weight
+      patternProperties:
+        ^cf_[a-z0-9_]+$:
+          description: 'Custom field. Any number of `cf_*` keys may be present: they
+            are the project''s user-defined fields, flattened to top level. The set
+            of keys and their types vary BY PROJECT and BY MODEL — discover them at
+            `/api/v2/model-schemas/?project_id=<id>`, never by assuming a fixed set.
+            Values are whatever the customer stored (string, number, boolean or null).
+            Calculated custom fields appear under the same prefix and are read-only.'
       additionalProperties: false
     AssayReadSourceTypeEnum:
       type: string

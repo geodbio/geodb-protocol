@@ -1492,6 +1492,11 @@
       "remedy": "Tell the user. If it is the same record, restore it and leave this row out: send the \"restore\" intent naming the removal the detail names (\"audit_batch_id\"; a person's key also reads it, with the restore request, as the record's \"trash\" on its list with include_trashed=true) as a dry run, show the user every record it brings back (the whole removal), then send it after their yes. A record removed without a batch record is restored in the web Trash. If it is a different record, send the row as it is. Nothing is restored automatically. When the user says the rows are NEW records (a reload after an Undo, many rows at once), send \"acknowledge\": [\"new_records_beside_trash\"]: the write then says it once instead of on every row.",
       "retry": "no"
     },
+    "record_on_several_certificates": {
+      "meaning": "(per-row warning, assay update by sample name) The sample's results come from several certificates (offending.certificates) and its record is one: the fields the row changed (a custom field, the weight) apply to the sample on every one of them.",
+      "remedy": "Tell the user the change shows on the sample on every certificate named. Sending a \"certificate\" on the row only checks the sample has results there; it does not limit the change to that certificate.",
+      "retry": "no"
+    },
     "records_in_trash_acknowledged": {
       "meaning": "(write-level warning) Rows share their identifying fields with records in the Trash, and the write carried the \"new_records_beside_trash\" acknowledgement: each row creates a new record beside the trashed one, which stays in the Trash. \"rows\" counts them.",
       "remedy": "Tell the user how many rows this is. Nothing is restored; to bring a trashed record back instead, leave the acknowledgement out to see each one named.",
