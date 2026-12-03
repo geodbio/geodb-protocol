@@ -66,6 +66,13 @@ import numpy as np
 
 GSTLEARN_VERSION = '1.11.1'
 SHAPES = ('spherical', 'exponential', 'gaussian')
+#: Degrees added to the SEARCH ellipse's azimuth (never the model's). gstlearn
+#: 1.11.1 loops forever in a search with sectors when a sample lies exactly along
+#: the search's major axis from the target (rounding in the rotation puts it in a
+#: sector that does not exist), which a regular drill grid with an axis-aligned
+#: search does routinely. A turn this small moves the sector edges off the grid
+#: and changes no estimate that matters.
+SECTOR_NUDGE_DEGREES = 0.0137
 #: A search plan. Radii are along the variogram's axes; later passes multiply
 #: them by ``radius_factor`` and may relax ``min_samples``.
 DEFAULT_PASSES = (
@@ -184,16 +191,19 @@ def search(variogram, plan, *, cross_validation=False):
     It always passes the anisotropy (``coeffs``, ``angles``): gstlearn 1.11.1's
     ``NeighMoving.create`` given a radius alone measures the search distance in
     the horizontal plane only, so in 3D it does not keep the nearest samples.
-    Sectors are angular sectors of the horizontal plane."""
+    Sectors are angular sectors of the horizontal plane. With sectors the
+    ellipse is turned by ``SECTOR_NUDGE_DEGREES`` (see there: without it
+    gstlearn 1.11.1 can hang on gridded drilling)."""
     g = gl()
     aniso = variogram.get('anisotropy') or {}
     ranges = np.asarray(aniso.get('ranges') or max(variogram['structures'], key=lambda s: s['sill'])['ranges'],
                         dtype=np.float64)
     radius = float(plan['radius']) if plan.get('radius') else float(plan.get('radius_factor', 1.0)) * ranges[0]
+    nudge = SECTOR_NUDGE_DEGREES if int(plan.get('sectors', 1)) > 1 else 0.0
     return g.NeighMoving.create(bool(cross_validation), int(plan['max_samples']), radius, int(plan['min_samples']),
                                 int(plan.get('sectors', 1)), int(plan.get('max_per_sector') or plan['max_samples']),
                                 coeffs=[1.0, ranges[1] / ranges[0], ranges[2] / ranges[0]],
-                                angles=gst_angles(aniso.get('azimuth', 0.0), aniso.get('dip', 0.0)))
+                                angles=gst_angles(float(aniso.get('azimuth', 0.0)) + nudge, aniso.get('dip', 0.0)))
 
 
 def block_option(discretisation):
