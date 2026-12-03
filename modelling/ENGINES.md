@@ -62,8 +62,13 @@ engine.
   70 points (cost grows with grid nodes times neighbours cubed: 150 neighbours
   on 2.5 million nodes was slow). ferreus_rbf scales to a million points but
   needs about 5.5 GB there: offer it only on escalation.
-- **Never** gstlearn ordinary kriging, unique or moving neighbourhood, over a
-  whole grid: minutes at a few thousand points.
+- **For a drawn shell on a fine grid, never** gstlearn ordinary kriging with
+  a unique or a large moving neighbourhood over every node: minutes at a few
+  thousand points. This is a run-time rule for drawing, not a method rule. A
+  grade ESTIMATE on a block model is ordinary block kriging with a tuned
+  moving neighbourhood, and that is quick: measured 2026-12-03, 1,700
+  composites, at most 24 samples per block, 50,000 blocks in 14 s (points) and
+  21 s (blocks discretised 4 x 4 x 2). See `GSTLEARN.md`.
 - **Extrapolation:** a potential field carries a layer on to the model box's
   edge and a signed-distance interpolation closes it. They agree where drilled
   and differ away from the holes (on one demo project the extra volume lay 120
@@ -82,8 +87,10 @@ The reference recipe `recipes/potential_field.py` avoids each of these.
 
 ## Domain tags and variograms (reference helpers)
 
-Two steps every modelling run repeats and that are easy to get subtly wrong
-have tested helpers in `recipes/`. Each is a pinned recipe and a library of
+Steps every modelling run repeats and that are easy to get subtly wrong
+have tested helpers in `recipes/`. For the estimate itself (the search plan,
+block kriging, cokriging, validation, conditional simulation) see
+`recipes/resource_estimation.py` and the call map `GSTLEARN.md`. Each is a pinned recipe and a library of
 functions you can import.
 
 - **`recipes/domain_coding.py`:** tags samples or logged intervals inside a
