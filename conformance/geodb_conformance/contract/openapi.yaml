@@ -15861,13 +15861,14 @@ paths:
   /api/v2/projects/{id}/coordinate-system/:
     get:
       operationId: projects_coordinate_system_retrieve
-      description: 'The coordinate system every coordinate of the project is read
-        in: the derived `crs_*` copies'' EPSG (`crs_epsg`), the working grid''s base
-        EPSG under the name the Project `set_coordinate_system` write takes (`base_epsg`;
-        null for a custom grid), the local grid''s proj4 string, origin and rotation,
-        and the length units. Point list rows do not repeat it (a record by id does).
-        The native `latitude` / `longitude` of a row are in that ROW''s own `epsg`,
-        never this one.'
+      description: 'The project''s local grid: its EPSG (`crs_epsg`, also under the
+        name the Project `set_coordinate_system` write takes, `base_epsg`; null for
+        a custom grid), origin and rotation, the proj4 string derived from them, and
+        the length units. A row''s `crs_*` copies are in the project''s display CRS,
+        `crs_copies_epsg`, which may differ. `authoritative` says which field to trust
+        and `inconsistencies` lists any field that contradicts another. Point list
+        rows do not repeat it (a record by id does). The native `latitude` / `longitude`
+        of a row are in that ROW''s own `epsg`, never this one.'
       summary: A project's coordinate system
       parameters:
       - in: path

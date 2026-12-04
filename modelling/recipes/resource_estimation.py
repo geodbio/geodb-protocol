@@ -206,6 +206,37 @@ def search(variogram, plan, *, cross_validation=False):
                                 angles=gst_angles(float(aniso.get('azimuth', 0.0)) + nudge, aniso.get('dip', 0.0)))
 
 
+def samples_used(dbin, target, model, neigh, *, tag='USED', nearest=False):
+    """How many samples the search ``neigh`` keeps for each target of
+    ``target`` (a grid, or the samples themselves for cross-validation), after
+    every limit including the per-sector cap (0 where none). Read with
+    ``test_neigh``, whose count is the kriging system's.
+
+    It exists because gstlearn 1.11.1 compares the search's minimum with the
+    samples inside the ellipse BEFORE the per-sector cap: a target whose
+    sectors keep fewer than the minimum is estimated anyway (a cold test on
+    2026-12-03 found 555 blocks kriged from 2 to 5 samples against a minimum
+    of 6). Every function here that estimates compares this count with the
+    plan's ``min_samples`` (:func:`short_of_minimum`) and leaves a target
+    short of it unestimated. With ``nearest`` it also returns the distance
+    to the nearest sample kept (NaN where none), in search-ellipse units."""
+    g = gl()
+    if g.test_neigh(dbin, target, model, neigh, g.NamingConvention(tag)) != 0:
+        raise RuntimeError('gstlearn could not count the search')
+    names = target.getAllNames()
+    column = lambda suffix: next(n for n in names if n.startswith(f'{tag}.') and n.endswith(suffix))
+    used = np.nan_to_num(np.asarray(target.getColumn(column('.Number')), dtype=np.float64)).astype(int)
+    closest = np.asarray(target.getColumn(column('.MinDist')), dtype=np.float64) if nearest else None
+    target.deleteColumns([f'{tag}.*'])
+    return (used, closest) if nearest else used
+
+
+def short_of_minimum(used, plan):
+    """Targets whose search keeps fewer samples than the plan's minimum: the
+    one rule every estimating function here applies to :func:`samples_used`."""
+    return np.asarray(used) < int(plan['min_samples'])
+
+
 def block_option(discretisation):
     """Block kriging over ``discretisation`` points along each axis."""
     g = gl()
@@ -261,26 +292,35 @@ def krige_blocks(db, grid, variogram, *, passes=DEFAULT_PASSES, discretisation=(
     ``estimate``, ``kriging_std``, ``search_pass`` (1-based; 0 = not
     estimated), ``samples`` and ``nearest`` (distance to the nearest sample
     used, in search-ellipse units of the pass). A block keeps the FIRST pass
-    that estimated it."""
+    that estimated it.
+
+    A pass's ``min_samples`` is ENFORCED here: gstlearn 1.11.1 kriges a block
+    whose sectors keep fewer samples than the minimum (see
+    :func:`samples_used`), so such a block is set back to unestimated and
+    left to the next pass. ``below_minimum`` counts them by pass (``{'1':
+    555}``): report it. Blocks still unestimated after the last pass have
+    ``search_pass`` 0."""
     g = gl()
     model, option = gst_model(variogram), block_option(discretisation)
     n = grid.getNSample()
     out = {'estimate': np.full(n, np.nan), 'kriging_std': np.full(n, np.nan), 'search_pass': np.zeros(n, dtype=int),
-           'samples': np.zeros(n, dtype=int), 'nearest': np.full(n, np.nan)}
+           'samples': np.zeros(n, dtype=int), 'nearest': np.full(n, np.nan), 'below_minimum': {}}
     for number, plan in enumerate(passes, start=1):
         neigh = search(variogram, plan)
         tag = f'P{number}'
         if g.kriging(db, grid, model, neigh, True, True, False, option, g.NamingConvention(tag)) != 0:
             raise RuntimeError(f'gstlearn kriging failed on pass {number}')
-        g.test_neigh(db, grid, model, neigh, g.NamingConvention(f'N{number}'))
         estimate = np.asarray(grid.getColumn(f'{tag}.{variable}.estim'))
-        fill = (out['search_pass'] == 0) & np.isfinite(estimate)
+        used, nearest = samples_used(db, grid, model, neigh, tag=f'N{number}', nearest=True)
+        short = (out['search_pass'] == 0) & np.isfinite(estimate) & short_of_minimum(used, plan)
+        out['below_minimum'][str(number)] = int(short.sum())
+        fill = (out['search_pass'] == 0) & np.isfinite(estimate) & ~short
         out['estimate'][fill] = estimate[fill]
         out['kriging_std'][fill] = np.asarray(grid.getColumn(f'{tag}.{variable}.stdev'))[fill]
-        out['samples'][fill] = np.nan_to_num(np.asarray(grid.getColumn(f'N{number}.{variable}.Number')))[fill]
-        out['nearest'][fill] = np.asarray(grid.getColumn(f'N{number}.{variable}.MinDist'))[fill]
+        out['samples'][fill] = used[fill]
+        out['nearest'][fill] = nearest[fill]
         out['search_pass'][fill] = number
-        grid.deleteColumns([f'{tag}.*', f'N{number}.*'])      # or the next run reads this run's columns
+        grid.deleteColumns([f'{tag}.*'])      # or the next run reads this run's columns
     return out
 
 
@@ -326,7 +366,7 @@ def independent_check(db, grid, variogram, plan, blocks, *, size, discretisation
     compared = 0
     for block in blocks:
         res = g.krigtest(db, grid, model, neigh, int(block), option, False)
-        if res.nech < 2:
+        if res.nech < 2 or short_of_minimum(res.nech, plan):          # krige_blocks leaves these unestimated
             continue
         used = np.asarray(res.nbgh, dtype=int)
         weights = np.asarray(res.wgt.toTL()).ravel()
@@ -361,8 +401,14 @@ def cross_validate(db, variogram, plan, *, by_hole=True, variable='grade'):
     """Cross-validation with the final variogram and search: each composite
     estimated from the others, leaving out its WHOLE HOLE when ``by_hole``
     (the db's code; composites down one hole flatter a leave-one-out).
-    Returns the statistics and the per-sample errors."""
+    Returns the statistics and the per-sample errors. The plan's
+    ``min_samples`` is enforced as in :func:`krige_blocks`: a sample whose
+    search keeps fewer is not estimated (its error is NaN), and
+    ``below_minimum`` counts those gstlearn had estimated anyway; they are
+    part of ``not_estimated``."""
     g = gl()
+    if by_hole:
+        _hole_codes(db)                 # refuses, rather than gstlearn quietly leaving one out
     model, neigh = gst_model(variogram), search(variogram, plan, cross_validation=True)
     tag = 'XVH' if by_hole else 'XV1'
     # gstlearn makes each run's outputs the db's Z variables: name the target again, or a second run
@@ -370,19 +416,63 @@ def cross_validate(db, variogram, plan, *, by_hole=True, variable='grade'):
     db.setLocator(variable, g.ELoc.Z, cleanSameLocator=True)
     if g.xvalid(db, model, neigh, bool(by_hole), 1, 1, 0, g.KrigOpt(), g.NamingConvention(tag)) != 0:
         raise RuntimeError('gstlearn cross-validation failed')
-    error = np.asarray(db.getColumn(f'{tag}.{variable}.esterr'))        # estimate minus true
-    standardised = np.asarray(db.getColumn(f'{tag}.{variable}.stderr'))
+    error = np.asarray(db.getColumn(f'{tag}.{variable}.esterr'), dtype=np.float64)        # estimate minus true
+    standardised = np.asarray(db.getColumn(f'{tag}.{variable}.stderr'), dtype=np.float64)
     true = np.asarray(db.getColumn(variable))
     db.deleteColumns([f'{tag}.*'])
     db.setLocator(variable, g.ELoc.Z, cleanSameLocator=True)
+    used = _xvalid_samples_used(db, model, search(variogram, plan), by_hole=by_hole, variable=variable)
+    short = np.isfinite(error) & short_of_minimum(used, plan)
+    error[short], standardised[short] = np.nan, np.nan
     ok = np.isfinite(error) & np.isfinite(true)
     estimate = true[ok] + error[ok]
     slope = float(np.cov(true[ok], estimate)[0, 1] / np.var(estimate, ddof=1)) if ok.sum() > 2 else float('nan')
     return {'by_hole': bool(by_hole), 'n': int(ok.sum()), 'not_estimated': int((~ok).sum()),
+            'below_minimum': int(short.sum()),
             'mean_error': float(error[ok].mean()), 'rmse': float(np.sqrt((error[ok] ** 2).mean())),
             'mean_squared_standardised_error': float(np.nanmean(standardised[ok] ** 2)),
             'correlation': float(np.corrcoef(true[ok], estimate)[0, 1]), 'slope_true_on_estimate': slope,
             'errors': error, 'standardised_errors': standardised}
+
+
+def _xvalid_samples_used(db, model, neigh, *, by_hole, variable):
+    """The samples ``xvalid``'s search keeps for each composite, leaving out
+    the composite itself (or its whole hole). ``test_neigh`` cannot count this
+    directly: it ignores the cross-validation flags (on 1.11.1 it counts the
+    target and its own hole), so each left-out group is counted against the
+    others with a plain search (``neigh`` built without ``cross_validation``).
+    Each count sees only the composites inside the search's bounding sphere
+    (``getMaxRadius``), which the search can never reach past, so leaving one
+    composite out at a time costs one small gstlearn call per composite."""
+    g = gl()
+    points = np.column_stack([np.asarray(db.getColumn(axis), dtype=np.float64) for axis in 'xyz'])
+    values = np.asarray(db.getColumn(variable), dtype=np.float64)
+    codes = _hole_codes(db) if by_hole else np.arange(len(values))
+    reach = float(neigh.getMaxRadius()) * (1.0 + 1e-9)
+    used = np.zeros(len(values), dtype=int)
+    for code in np.unique(codes):
+        out = codes == code
+        group = points[out]
+        lo, hi = group.min(axis=0) - reach, group.max(axis=0) + reach
+        near = ~out & np.all((points >= lo) & (points <= hi), axis=1)
+        if not near.any():
+            continue                                   # nothing in reach: 0 samples
+        target = g.Db.createFromSamples(int(out.sum()), g.ELoadBy.SAMPLE, group.ravel().tolist(),
+                                        ['x', 'y', 'z'], ['x1', 'x2', 'x3'])
+        rows = np.column_stack([points[near], values[near]])      # one row works too (make_db's columns need two)
+        others = g.Db.createFromSamples(int(near.sum()), g.ELoadBy.SAMPLE, rows.ravel().tolist(),
+                                        ['x', 'y', 'z', variable], ['x1', 'x2', 'x3', 'z1'])
+        used[out] = samples_used(others, target, model, neigh)
+    return used
+
+
+def _hole_codes(db):
+    """Each composite's hole code (``make_db``'s ``holes``). Leaving whole
+    holes out without them would silently leave single composites out."""
+    if 'hole' not in db.getAllNames():
+        raise ValueError("cross-validation by hole needs each composite's hole: build the db with "
+                         "make_db(..., holes=...), or pass by_hole=False to leave one composite out")
+    return np.asarray(db.getColumn('hole'))
 
 
 def swath(coordinate, values, *, width, weights=None, start=None):
@@ -472,7 +562,15 @@ def simulate(db, grid, gaussian_variogram, plan, *, weights=None, realisations=5
     back-transformed and clipped to ``[floor, cap]`` (state both). The grid
     should be FINE (several nodes per block each way): average the returned
     nodes into blocks with :func:`reblock` for block support. Returns
-    ``[realisations, nodes]``. Same seed, same result."""
+    ``[realisations, nodes]``. Same seed, same result.
+
+    The plan's ``min_samples`` is enforced as in :func:`krige_blocks`: a node
+    whose conditioning search keeps fewer samples (gstlearn 1.11.1 conditions
+    it anyway; with none it draws it unconditionally, from the global
+    distribution) is NaN in every realisation. Count them with
+    ``np.isnan(nodes[0]).sum()``; :func:`uncertainty` reports the blocks they
+    leave out. Simulate those parts with a wider pass, or state them as not
+    simulated."""
     g = gl()
     values = np.asarray(db.getColumn(variable))
     anam = g.AnamHermite(int(hermite))
@@ -482,14 +580,17 @@ def simulate(db, grid, gaussian_variogram, plan, *, weights=None, realisations=5
     db.setLocator(f'Y.{variable}', g.ELoc.Z, cleanSameLocator=True)
     try:
         model = gst_model(gaussian_variogram, mean=0.0)
-        if g.simtub(db, grid, model, search(gaussian_variogram, plan), int(realisations), int(seed), int(bands)) != 0:
+        neigh = search(gaussian_variogram, plan)
+        if g.simtub(db, grid, model, neigh, int(realisations), int(seed), int(bands)) != 0:
             raise RuntimeError('gstlearn turning bands failed')
+        short = short_of_minimum(samples_used(db, grid, model, neigh, tag='SIMN'), plan)
         out = np.empty((int(realisations), grid.getNSample()))
         for i in range(int(realisations)):
             name = f'Simu.Y.{variable}' if realisations == 1 else f'Simu.Y.{variable}.S{i + 1}'
             anam.gaussianToRaw(grid, name)
             out[i] = np.asarray(grid.getColumn(f'Z.{name}'))
         grid.deleteColumns(['Simu.*', 'Z.Simu.*'])
+        out[:, short] = np.nan
     finally:
         db.deleteColumns([f'Y.{variable}'])
         db.setLocator(variable, g.ELoc.Z, cleanSameLocator=True)
@@ -512,11 +613,14 @@ def uncertainty(blocks, *, cutoff, block_volume, density=1.0):
     and each block's probability of exceeding it. P10 to P90 is an 80%
     interval; a precision rule stated at 90% confidence uses P5 to P95. The
     blocks are selected on their simulated TRUE grades (perfect selection):
-    selection on a future estimate recovers less (the information effect)."""
+    selection on a future estimate recovers less (the information effect).
+    Blocks :func:`simulate` left unsimulated (NaN) are left out of every sum
+    and counted in ``blocks_not_simulated``: state it with the interval."""
     blocks = np.asarray(blocks, dtype=np.float64)
-    above = blocks >= float(cutoff)
+    missing = np.isnan(blocks).any(axis=0)
+    above = np.nan_to_num(blocks, nan=-np.inf) >= float(cutoff)
     tonnes = above.sum(axis=1) * float(block_volume) * float(density)
-    metal = (blocks * above).sum(axis=1) * float(block_volume) * float(density)
+    metal = np.where(above, blocks, 0.0).sum(axis=1) * float(block_volume) * float(density)
     grade = np.divide(metal, tonnes, out=np.full_like(metal, np.nan), where=tonnes > 0)
     def spread(v):
         p5, p10, p50, p90, p95 = (float(x) for x in np.nanpercentile(v, [5, 10, 50, 90, 95]))
@@ -524,7 +628,8 @@ def uncertainty(blocks, *, cutoff, block_volume, density=1.0):
                 'relative_half_range_80': (p90 - p10) / (2.0 * p50) if p50 else None,
                 'relative_half_range_90': (p95 - p5) / (2.0 * p50) if p50 else None}
     return {'cutoff': float(cutoff), 'realisations': int(blocks.shape[0]), 'tonnes': spread(tonnes),
-            'grade': spread(grade), 'metal': spread(metal), 'probability_above_cutoff': above.mean(axis=0)}
+            'grade': spread(grade), 'metal': spread(metal), 'blocks_not_simulated': int(missing.sum()),
+            'probability_above_cutoff': np.where(missing, np.nan, above.mean(axis=0))}
 
 
 def cokrige_blocks(db, grid, plan_variogram, plan, *, variables, lag, n_lags, discretisation=(4, 4, 2)):
@@ -534,7 +639,9 @@ def cokrige_blocks(db, grid, plan_variogram, plan, *, variables, lag, n_lags, di
     to the direct and cross variograms with gstlearn, which keeps each sill
     matrix positive semi-definite; the search comes from ``plan_variogram``.
     Returns the primary's estimate, its standard deviation and the fitted
-    model's text: read it and state it. When every sample carries every
+    model's text: read it and state it. The plan's ``min_samples`` is
+    enforced as in :func:`krige_blocks` (``below_minimum`` counts the blocks
+    set back to unestimated). When every sample carries every
     variable this gains little over kriging each alone.
 
     The fit is automatic, omnidirectional and unconstrained: a first pass,
@@ -550,17 +657,21 @@ def cokrige_blocks(db, grid, plan_variogram, plan, *, variables, lag, n_lags, di
         if vario is None or model.fit(vario, types=[g.ECov.NUGGET, g.ECov.SPHERICAL]) != 0:
             raise RuntimeError('gstlearn could not fit the model of coregionalisation')
         model.setDriftIRF(0)
-        g.kriging(db, grid, model, search(plan_variogram, plan), True, True, False, block_option(discretisation),
-                  g.NamingConvention('CK'))
+        neigh = search(plan_variogram, plan)
+        g.kriging(db, grid, model, neigh, True, True, False, block_option(discretisation), g.NamingConvention('CK'))
+        short = short_of_minimum(samples_used(db, grid, model, neigh, tag='CKN'), plan)     # see krige_blocks
         primary = variables[0]
         warning = None
         for i, name in enumerate(variables):
             variance, sill = float(np.nanvar(np.asarray(db.getColumn(name)))), float(model.getTotalSill(i, i))
             if variance > 0 and not 0.75 <= sill / variance <= 1.25:
                 warning = (warning or '') + f'{name}: fitted total sill {sill:.4g} against variance {variance:.4g}. '
-        out = {'estimate': np.asarray(grid.getColumn(f'CK.{primary}.estim')),
-               'kriging_std': np.asarray(grid.getColumn(f'CK.{primary}.stdev')), 'model': model.toString(),
-               'fit_warning': warning}
+        estimate = np.asarray(grid.getColumn(f'CK.{primary}.estim'), dtype=np.float64)
+        kriging_std = np.asarray(grid.getColumn(f'CK.{primary}.stdev'), dtype=np.float64)
+        below = int((np.isfinite(estimate) & short).sum())
+        estimate[short], kriging_std[short] = np.nan, np.nan
+        out = {'estimate': estimate, 'kriging_std': kriging_std, 'model': model.toString(),
+               'fit_warning': warning, 'below_minimum': below}
         grid.deleteColumns(['CK.*'])
         return out
     finally:
@@ -624,6 +735,7 @@ def demo(seed=7):
     block_truth = reblock(grade[None, :], [50, 40, 20], [2, 2, 2])[0]
     out['blocks'] = int(kriged['estimate'].size)
     out['by_pass'] = {str(k): int((kriged['search_pass'] == k).sum()) for k in (0, 1, 2)}
+    out['below_minimum'] = kriged['below_minimum']
     out['model_mean'], out['nn_mean'] = float(np.nanmean(kriged['estimate'])), float(np.nanmean(nn))
     out['correlation_with_truth'] = float(np.corrcoef(block_truth, kriged['estimate'])[0, 1])
     cvv = expected_block_variance(db, blocks, raw, passes[0], 2512)
@@ -638,10 +750,14 @@ def demo(seed=7):
                      realisations=20, cap=float(values.max()))
     simulated = reblock(nodes, [50, 40, 20], [2, 2, 2])
     spread = uncertainty(simulated, cutoff=1.0, block_volume=20 * 20 * 10)
-    true_metal = float((block_truth * (block_truth >= 1.0)).sum() * 4000)
-    kriged_metal = float(np.nansum(kriged['estimate'] * (kriged['estimate'] >= 1.0)) * 4000)
-    out['metal_above_cutoff'] = {'truth': true_metal, 'kriged': kriged_metal, **spread['metal']}
-    out['simulated_block_variance_over_truth'] = float(simulated.var(axis=1).mean() / block_truth.var())
+    # Compare like with like: blocks left unsimulated (short of the minimum) leave every total.
+    kept = ~np.isnan(simulated).any(axis=0)
+    truth_kept, kriged_kept = block_truth[kept], kriged['estimate'][kept]
+    true_metal = float((truth_kept * (truth_kept >= 1.0)).sum() * 4000)
+    kriged_metal = float(np.nansum(kriged_kept * (kriged_kept >= 1.0)) * 4000)
+    out['metal_above_cutoff'] = {'truth': true_metal, 'kriged': kriged_metal,
+                                 'blocks_not_simulated': spread['blocks_not_simulated'], **spread['metal']}
+    out['simulated_block_variance_over_truth'] = float(simulated[:, kept].var(axis=1).mean() / truth_kept.var())
     out['kriged_block_variance_over_truth'] = float(np.nanvar(kriged['estimate']) / block_truth.var())
 
     secondary = 0.6 * values + rng.normal(0, 0.2, values.size)

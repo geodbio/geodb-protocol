@@ -39,6 +39,7 @@ record it in the run's environment.
 | `NeighMoving.create` with a radius alone | The search distance is measured in the horizontal plane only ("Maximum horizontal distance"): in 3D it does not keep the nearest samples (28 of 28 test blocks chose different samples from a true 3D search) | Always pass the anisotropy: `coeffs=[1, semi/major, minor/major]` and `angles=...` (use `[1, 1, 1]` for an isotropic search), or `useBallTree=True` |
 | Sectors | `nsect` sectors are angular sectors of the horizontal plane (first two coordinates), not octants of the ellipsoid | State that. For steep bodies check the selection with `test_neigh` |
 | A search with sectors can hang | `kriging` never returns when a sample lies exactly along the search's major axis from the target: rounding in the rotation puts it in a sector that does not exist. Regular drill grids with an axis-aligned search do this routinely (found by a cold test 2026-12-03; reproduced on a 50 m grid at azimuth 90 and 0 with 4 or 8 sectors, any variogram model) | Turn the SEARCH ellipse a hundredth of a degree off the grid (the recipe's `search` does, by `SECTOR_NUDGE_DEGREES`), or use one sector. Run long kriging calls under a time limit: a call that should take seconds and has not returned is this |
+| The search minimum is not enforced with sectors | `NeighMoving` compares `nmini` with the samples inside the ellipse BEFORE the per-sector cap (`nsmax`), so a target whose sectors keep fewer than the minimum is kriged, cross-validated or used to condition a simulation anyway (found by a cold test 2026-12-03: 555 blocks kriged from 2 to 5 samples against a minimum of 6, some from one hole; reproduced on a synthetic sparse corner; upstream `NeighMoving::_moving` checks `nsel` again after `_movingSectorNsmax` without lowering it). A target with no sample at all is refused, except in `simtub`, which draws it unconditionally | Count what the search keeps and refuse short targets yourself: `gl.test_neigh(db, grid, model, neigh)` writes `<tag>.<var>.Number` per target, the count of the kriging system. `krige_blocks`, `cross_validate`, `simulate` and `cokrige_blocks` in the recipe do this, leave a short target unestimated (NaN) and count it (`below_minimum`; `uncertainty` reports `blocks_not_simulated`). `test_neigh` ignores the cross-validation flags (it counts the target and its own hole), so `cross_validate` counts each left-out sample or hole against the rest (`_xvalid_samples_used`) |
 | Outputs become the Z variables | `xvalid` and `rawToGaussian` set their output columns as the database's Z locator, so a second run works on the first run's outputs | Before each run: `db.setLocator(name, gl.ELoc.Z, cleanSameLocator=True)` |
 | Output names repeat | A second `kriging` with the same naming convention on the same grid adds new columns; `getColumn` with the old name returns the FIRST run | Give each run its own `NamingConvention`, or `db.deleteColumns(['Tag.*'])` after reading |
 | Rotation convention | `angles=[a, b, c]`: `a` turns the major axis counter-clockwise from east (+X); a positive `b` plunges it downward; `c` rolls the semi-major axis up | From azimuth (clockwise from north) and dip (below horizontal): `angles=[90 - azimuth, dip, 0]`. Check it: evaluate `model.evalCov` along the intended axis |
@@ -130,9 +131,12 @@ difference. On the demo, 52 blocks agree to 1e-14. Report it with every
 estimate; a difference beyond rounding means the installed version does not
 do what this page says.
 
-`flag_est`, `flag_std`, `flag_varz` in that order. Blocks whose neighbourhood
-fails the minimum come back undefined (NaN): estimate them in the next pass
-with a wider search and keep the pass number (`krige_blocks`).
+`flag_est`, `flag_std`, `flag_varz` in that order. Blocks with no sample in
+the search come back undefined (NaN), but blocks whose sectors keep fewer than
+the minimum are estimated anyway (see the traps): count each block's samples
+with `test_neigh`, set the short ones back to NaN, estimate them in the next
+pass with a wider search and keep the pass number (`krige_blocks` does all of
+this and reports `below_minimum` by pass).
 
 **Cokriging:** put every variable under the Z locator
 (`db.setLocators(['au', 'proxy'], gl.ELoc.Z, cleanSameLocator=True)`, NaN
@@ -151,7 +155,18 @@ the secondary known at every target (tutorial `Tuto_ColCok`).
     db.getColumn('XV.au.stderr')      # that error over its kriging standard deviation
 
 `flag_kfold=True` leaves out every sample sharing the target's code (`ELoc.C`):
-set the code to the hole. `cross_validate`, `swath`, `nearest_neighbour`,
+set the code to the hole. Neither `xvalid` nor `test_neigh` enforces the minimum
+with sectors (see the traps); `cross_validate` counts each target's samples
+with its own sample or hole left out and sets short targets back to NaN
+and refuses `by_hole` when the db carries no hole codes (gstlearn would
+quietly leave single samples out). Each count sees only the composites
+inside the search's bounding sphere (`neigh.getMaxRadius()`). Measured on
+4 CPUs (one used), 20 composites per hole, the cost of the count leaving
+one composite out / leaving holes out: 1,700 composites 0.6 s / 0.2 s;
+5,000 composites 2.3 s / 0.6 s; 20,000 composites 20 s / 3.5 s. Leaving
+one out grows with the composites squared (one call per composite, each
+scanning the coordinates): past a few tens of thousands, cross-validate
+by hole, which is the check that matters, or on a sample of the holes. `cross_validate`, `swath`, `nearest_neighbour`,
 `expected_block_variance` and `validation_checks` in the recipe give the
 global-bias, swath and smoothing checks as the `checks` of a validation run.
 
@@ -199,8 +214,11 @@ function. On that run:
   mapping);
 - the neighbourhood analysis levels off: slope of regression 0.78, 0.91,
   0.97, 0.975, 0.977 at a maximum of 4, 8, 16, 24, 32 samples;
-- the block model's mean is within 2.3% of the declustered mean and 3.3% of
-  the nearest-neighbour model; its variance is 0.59 of the block variance the
+- gstlearn kriged 80 of the 5,000 blocks from fewer than the first pass's
+  minimum of 8 samples; `krige_blocks` set them back and the second pass
+  estimated them (`below_minimum` {'1': 80, '2': 0});
+- the block model's mean is within 2.6% of the declustered mean and 3.6% of
+  the nearest-neighbour model; its variance is 0.58 of the block variance the
   variogram implies (it is smooth, as kriging is);
 - leaving whole holes out gives a larger error (RMSE 0.79) than leaving one
   sample out (0.71): the second flatters;
