@@ -4412,14 +4412,16 @@ paths:
     get:
       operationId: documents_list
       description: 'The project''s documents (reports, technical reports, certificates,
-        maps, memos, lead files): what each is, `document_url` (a time-limited link
-        to the original), `page_count`, `has_text` and `text_url` (the extracted text,
-        per page). Read by any key on the project: a person''s own connected AI (with
-        their permissions) or a project-wide vendor key; a key pinned to a data room
-        reads the room''s chosen documents only. Only a key that acts as a person
-        may UPLOAD a document (POST, multipart); no key edits, replaces or deletes
-        one. A lead file (it carries a locator''s address) is withheld until staff
-        clear it, and counted in `withheld`.'
+        maps, memos, lead files): what each is, `document_url` (the original file;
+        for a key, a path on the API host fetched WITH the key, which answers the
+        bytes or a short-lived signed link to fetch without it), `page_count`, `has_text`
+        and `text_url` (the extracted text, per page, fetched the same way). Read
+        by any key on the project: a person''s own connected AI (with their permissions)
+        or a project-wide vendor key; a key pinned to a data room reads the room''s
+        chosen documents only. Only a key that acts as a person may UPLOAD a document
+        (POST, multipart); no key edits, replaces or deletes one. A lead file (it
+        carries a locator''s address) is withheld until staff clear it, and counted
+        in `withheld`.'
       summary: The project's documents; each row's text_read reads its text
       parameters:
       - name: limit
@@ -25651,10 +25653,6 @@ components:
           type: integer
           readOnly: true
           nullable: true
-        document_url:
-          type: string
-          readOnly: true
-          nullable: true
         project_id:
           type: integer
           readOnly: true
@@ -25677,11 +25675,16 @@ components:
         text_url:
           type: string
           nullable: true
-          description: A time-limited link to the extracted text (JSON, one entry
-            per page), or null.
+          description: The extracted text (JSON, one entry per page), fetched like
+            `document_url`, or null.
+        document_url:
+          type: string
+          nullable: true
+          description: 'The original file: GET this path on the API host WITH your
+            key. It answers the bytes, or 302 to a short-lived signed link (fetch
+            that WITHOUT your Authorization header). Null when no file is stored.'
       required:
       - category
-      - document_url
       - file_name
       - file_size
       - id
@@ -43858,10 +43861,10 @@ tags:
     elevation data.
 - name: Documents
   description: 'The project''s documents — reports, technical reports, certificates,
-    maps, memos, lead files: what each is, a time-limited link to the original and
-    its extracted text by page. Read by any key on the project; a key pinned to a
-    data room reads the room''s chosen documents. Read-only (only a person''s key
-    may upload one); a lead file stays private until staff clear it.'
+    maps, memos, lead files: what each is, a link to the original (fetched with the
+    key) and its extracted text by page. Read by any key on the project; a key pinned
+    to a data room reads the room''s chosen documents. Read-only (only a person''s
+    key may upload one); a lead file stays private until staff clear it.'
 - name: Photos
   description: Photographs, both core photography and general project photos.
 - name: STAC Catalog

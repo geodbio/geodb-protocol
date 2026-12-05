@@ -49,10 +49,12 @@ up, in the project local grid's unit. The orientation is the major axis's
 horizontal); the semi-major axis is horizontal, 90 degrees clockwise of the
 major; the minor axis is perpendicular to both. That is the grade-shell
 recipe's ``anisotropy`` convention, so the fitted ``anisotropy`` feeds it as
-is. Each structure's ``ranges`` are [major, semi-major, minor]. Spherical and
-Gaussian ranges are the distance where the structure reaches its sill;
-exponential ranges are PRACTICAL ranges (95% of the sill, 3 times the
-parameter). Each experimental lag counts the pairs whose separation is
+is. Each structure's ``ranges`` are [major, semi-major, minor]. Spherical
+ranges are the distance where the structure reaches its sill; exponential and
+Gaussian ranges are PRACTICAL ranges (95% of the sill: ``1 - exp(-k h / a)``
+and ``1 - exp(-(k h / a)^2)`` with gstlearn's own ``k``,
+``PRACTICAL_RANGE_SCALE``), so a range fitted here means the same curve in
+gstlearn. Each experimental lag counts the pairs whose separation is
 nearest to it (within the lag tolerance); ``gamma`` is half the mean squared
 difference.
 
@@ -410,12 +412,19 @@ def _spherical(h):
     return np.where(h < 1.0, 1.5 * h - 0.5 * h ** 3, 1.0)
 
 
+#: gstlearn 1.11.1's practical-range constants (``CovAniso.getScadef()``: ln 20
+#: and sqrt(ln 20) to six decimals), the same as resource_estimation.py's: a
+#: range fitted here is the range gstlearn is given. Before 2026-12-05 this
+#: file used 3 for both (a 1e-4-level difference from gstlearn's curves).
+PRACTICAL_RANGE_SCALE = {'exponential': 2.995732, 'gaussian': 1.730818}
+
+
 def _exponential(h):
-    return 1.0 - np.exp(-3.0 * h)
+    return 1.0 - np.exp(-PRACTICAL_RANGE_SCALE['exponential'] * h)
 
 
 def _gaussian(h):
-    return 1.0 - np.exp(-3.0 * h * h)
+    return 1.0 - np.exp(-(PRACTICAL_RANGE_SCALE['gaussian'] * h) ** 2)
 
 
 SHAPES = {'spherical': _spherical, 'exponential': _exponential, 'gaussian': _gaussian}

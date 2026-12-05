@@ -43,7 +43,8 @@ record it in the run's environment.
 | Outputs become the Z variables | `xvalid` and `rawToGaussian` set their output columns as the database's Z locator, so a second run works on the first run's outputs | Before each run: `db.setLocator(name, gl.ELoc.Z, cleanSameLocator=True)` |
 | Output names repeat | A second `kriging` with the same naming convention on the same grid adds new columns; `getColumn` with the old name returns the FIRST run | Give each run its own `NamingConvention`, or `db.deleteColumns(['Tag.*'])` after reading |
 | Rotation convention | `angles=[a, b, c]`: `a` turns the major axis counter-clockwise from east (+X); a positive `b` plunges it downward; `c` rolls the semi-major axis up | From azimuth (clockwise from north) and dip (below horizontal): `angles=[90 - azimuth, dip, 0]`. Check it: evaluate `model.evalCov` along the intended axis |
-| Ranges | Spherical: where the sill is reached. Exponential and Gaussian: PRACTICAL ranges (covariance 5% of the sill at the range) | The same as `recipes/variogram.py`; convert when numbers come from another package |
+| Ranges | Spherical: where the sill is reached. Exponential and Gaussian: PRACTICAL ranges, the covariance exactly 5% of the sill at the range: `exp(-k h / a)` and `exp(-(k h / a)^2)` with `k` = 2.995732 and 1.730818 (`model.getCovAniso(0).getScadef()`; ln 20 and sqrt(ln 20) to six decimals) | `recipes/variogram.py` and `recipes/resource_estimation.py` use the same `k` (`PRACTICAL_RANGE_SCALE`; the demo checks all three shapes against gstlearn's `evalCov`). Many texts use 3 instead (5e-4 apart in covariance): convert when numbers come from another package |
+| `krigtest` on block rank 0 | Answers with the LAST block's kriging system (measured 2026-12-04: ranks 0 and n-1 return the same samples and weights), so a check over `range(0, n)` reports a false difference on block 0 | `krigtest` in the recipe asks rank 0 of a two-block copy of the grid shifted one block west (there it is the last block); call gstlearn's `krigtest` through it |
 | `Model.fit` unconstrained | On one synthetic test with a true range of 120 it returned a range of 753 and a total sill 1.8 times the variance | Never file an automatic fit unread. Use `recipes/variogram.py` (the sill tied to the declustered variance), or pass `gl.Constraints` and plot the fit over the experimental points |
 | `declustering` | Offers a moving-window count (method 1, needs `radius`) and two kriging-weight methods (2 and 3, need a model). It has no cell declustering | Cell declustering with a cell-size sweep: `decluster` in `recipes/variogram.py` |
 | A one-sample neighbourhood as "nearest neighbour" | With the radius-only search above it does not return the nearest sample (16% of blocks matched) | `nearest_neighbour` in `recipes/resource_estimation.py` (numpy) |
@@ -94,7 +95,7 @@ variogram.
     neigh = gl.NeighMoving.create(False, nmaxi, radius, nmini, nsect, nsmax,
                                   coeffs=[1, semi / major, minor / major], angles=[90 - azimuth, dip, 0])
     option = gl.KrigOpt(); option.setOptionCalcul(gl.EKrigOpt.BLOCK, [4, 4, 2])     # block discretisation
-    res = gl.krigtest(db, grid, model, neigh, block_rank, option, False)
+    res = gl.krigtest(db, grid, model, neigh, block_rank, option, False)   # rank 0: see the traps (recipe `krigtest`)
 
 `res` holds one block's kriging system: `nbgh` (the samples used), `wgt` (the
 weights), `lhs` (the samples' covariance matrix), `rhs` (their covariance with

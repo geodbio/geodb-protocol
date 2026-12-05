@@ -55,8 +55,11 @@ grid north) and ``dip`` (degrees below horizontal), ``ranges`` [major,
 semi-major, minor]: variogram.py's convention. gstlearn's rotation is angles
 [counter-clockwise from east, plunge down, roll]: ``gst_angles`` converts, and
 the demo checks the two give the same covariance. Spherical ranges are where
-the sill is reached; exponential and Gaussian ranges are practical ranges in
-both. Blocks are axis-aligned, named by their centroids.
+the sill is reached; exponential and Gaussian ranges are practical ranges
+(the distance where the structure reaches 95% of its sill) with gstlearn's own
+constants (``PRACTICAL_RANGE_SCALE``), so one range means one curve in
+variogram.py, this file and gstlearn. Blocks are axis-aligned, named by their
+centroids.
 """
 import json
 import math
@@ -73,6 +76,13 @@ SHAPES = ('spherical', 'exponential', 'gaussian')
 #: search does routinely. A turn this small moves the sector edges off the grid
 #: and changes no estimate that matters.
 SECTOR_NUDGE_DEGREES = 0.0137
+#: A practical range ``a`` as a covariance: exponential ``exp(-k h / a)``,
+#: Gaussian ``exp(-(k h / a)^2)``, with gstlearn 1.11.1's own ``k`` (its
+#: ``CovAniso.getScadef()``: ln 20 and sqrt(ln 20) to six decimals, so the
+#: curve is at 5% of the sill at the range). ``variogram.py`` fits with the
+#: same constants. Before 2026-12-05 both files used 3 (a curve at 4.98%):
+#: a 1e-4-level difference from gstlearn on these two shapes.
+PRACTICAL_RANGE_SCALE = {'exponential': 2.995732, 'gaussian': 1.730818}
 #: A search plan. Radii are along the variogram's axes; later passes multiply
 #: them by ``radius_factor`` and may relax ``min_samples``.
 DEFAULT_PASSES = (
@@ -114,7 +124,8 @@ def model_covariance(vectors, variogram):
     for s in variogram['structures']:
         h = np.sqrt(((local / np.asarray(s['ranges'], dtype=np.float64)) ** 2).sum(axis=1))
         shape = {'spherical': np.where(h < 1.0, 1.0 - 1.5 * h + 0.5 * h ** 3, 0.0),
-                 'exponential': np.exp(-3.0 * h), 'gaussian': np.exp(-3.0 * h * h)}[s['model']]
+                 'exponential': np.exp(-PRACTICAL_RANGE_SCALE['exponential'] * h),
+                 'gaussian': np.exp(-(PRACTICAL_RANGE_SCALE['gaussian'] * h) ** 2)}[s['model']]
         out = out + float(s['sill']) * shape
     return out
 
@@ -245,6 +256,35 @@ def block_option(discretisation):
     return option
 
 
+def krigtest(db, grid, model, neigh, block, option):
+    """gstlearn's ``krigtest`` (ONE block's kriging system: the samples it
+    chose, ``nbgh``; ``wgt``, ``lhs``, ``rhs``, ``var``) for the block of rank
+    ``block`` in ``grid``. Every call here goes through this.
+
+    gstlearn 1.11.1 answers rank 0 with the LAST block's system (measured
+    2026-12-04: rank 0 and rank n-1 return the same samples and weights), so
+    rank 0 is asked of a two-block copy of the grid shifted one block west,
+    where the same block is rank 1 (the last). Blocks are axis-aligned
+    (:func:`block_grid`); a rotated grid's rank 0 is refused. The copy
+    carries no selection: a grid whose selection masks block 0 has its rank
+    0 refused too (it is not a block of the estimate)."""
+    g = gl()
+    block = int(block)
+    if block < 0 or block >= grid.getNSample():
+        raise ValueError(f'block rank {block} is outside the grid (0 to {grid.getNSample() - 1})')
+    if block != 0:
+        return g.krigtest(db, grid, model, neigh, block, option, False)
+    if any(abs(float(a)) > 0 for a in grid.getAngles()):
+        raise ValueError('krigtest: rank 0 of a rotated grid cannot be asked (gstlearn 1.11.1 answers it '
+                         'with the last block); pick another block')
+    if not grid.isActive(0):
+        raise ValueError('krigtest: block 0 is outside the grid\'s selection; pick an active block')
+    size = [float(d) for d in grid.getDXs()]
+    origin = [float(grid.getX0(i)) for i in range(3)]
+    pair = g.DbGrid.create(nx=[2, 1, 1], dx=size, x0=[origin[0] - size[0], origin[1], origin[2]])
+    return g.krigtest(db, pair, model, neigh, 1, option, False)
+
+
 def kriging_quality(weights, lhs, rhs, block_variance):
     """The quality of ONE ordinary-kriged block from its system (no gstlearn):
     ``weights`` of the samples, ``lhs`` their covariance matrix, ``rhs`` their
@@ -275,7 +315,7 @@ def neighbourhood_analysis(db, grid, variogram, plans, blocks, *, discretisation
     for index, plan in enumerate(plans):
         neigh = search(variogram, plan)
         for block in blocks:
-            res = g.krigtest(db, grid, model, neigh, int(block), option, False)
+            res = krigtest(db, grid, model, neigh, block, option)
             row = {'plan': index, 'block': int(block), 'min_samples': plan['min_samples'],
                    'max_samples': plan['max_samples']}
             if res.nech < 1:
@@ -365,7 +405,7 @@ def independent_check(db, grid, variogram, plan, blocks, *, size, discretisation
     worst_estimate = worst_explained = 0.0
     compared = 0
     for block in blocks:
-        res = g.krigtest(db, grid, model, neigh, int(block), option, False)
+        res = krigtest(db, grid, model, neigh, block, option)
         if res.nech < 2 or short_of_minimum(res.nech, plan):          # krige_blocks leaves these unestimated
             continue
         used = np.asarray(res.nbgh, dtype=int)
@@ -497,9 +537,7 @@ def expected_block_variance(db, grid, variogram, plan, block, *, discretisation=
     """The variance of true block grades the variogram implies at this block
     size (the block-to-block covariance): what the estimates' variance is
     compared with. Krige's relationship in one number."""
-    g = gl()
-    res = g.krigtest(db, grid, gst_model(variogram), search(variogram, plan), int(block),
-                     block_option(discretisation), False)
+    res = krigtest(db, grid, gst_model(variogram), search(variogram, plan), block, block_option(discretisation))
     return float(np.asarray(res.var.toTL()).ravel()[0])
 
 
@@ -710,12 +748,16 @@ def demo(seed=7):
            'naive_mean': float(values.mean()), 'declustered_mean': float(np.average(values, weights=weights)),
            'true_mean': float(grade.mean())}
 
-    # the rotation convention: gstlearn's model against the numpy reference
-    model = gst_model(truth, mean=0.0)
+    # the rotation and range conventions: gstlearn's model against the numpy reference, each shape
     vectors = rng.normal(0, 60, (200, 3))
-    theirs = np.array([model.evalCov(g.SpacePoint([0.0, 0.0, 0.0]), g.SpacePoint([float(c) for c in v]))
-                       for v in vectors])
-    out['convention_max_difference'] = float(np.abs(theirs - model_covariance(vectors, truth)).max())
+    worst = 0.0
+    for shape in SHAPES:
+        check = {**truth, 'structures': [{**truth['structures'][0], 'model': shape}]}
+        model = gst_model(check, mean=0.0)
+        theirs = np.array([model.evalCov(g.SpacePoint([0.0, 0.0, 0.0]), g.SpacePoint([float(c) for c in v]))
+                           for v in vectors])
+        worst = max(worst, float(np.abs(theirs - model_covariance(vectors, check)).max()))
+    out['convention_max_difference'] = worst
 
     db = make_db(points, values, holes=holes)
     blocks = block_grid([10, 10, 5], [20, 20, 10], [25, 20, 10])
@@ -731,7 +773,7 @@ def demo(seed=7):
               {'radius_factor': 2.5, 'min_samples': 4, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4})
     kriged = krige_blocks(db, blocks, raw, passes=passes)
     nn = nearest_neighbour(points, values, xyz)
-    out['independent_check'] = independent_check(db, blocks, raw, passes[0], range(7, 5000, 97), size=[20, 20, 10])
+    out['independent_check'] = independent_check(db, blocks, raw, passes[0], range(0, 5000, 97), size=[20, 20, 10])
     block_truth = reblock(grade[None, :], [50, 40, 20], [2, 2, 2])[0]
     out['blocks'] = int(kriged['estimate'].size)
     out['by_pass'] = {str(k): int((kriged['search_pass'] == k).sum()) for k in (0, 1, 2)}
