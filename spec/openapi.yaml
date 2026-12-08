@@ -1881,7 +1881,11 @@ paths:
         name: project
         schema:
           type: integer
-        description: The project (needed when the key reads several).
+        description: 'The project (needed when the key reads several). The project,
+          by its id. An id that names no project this credential can read is refused
+          with `invalid_parameter`. The JSON natural key some app endpoints take (`{"name":
+          …, "company": …}`) is not a form this parameter accepts: it is refused with
+          `invalid_parameter` too — send the id.'
       - in: query
         name: range
         schema:
@@ -5119,6 +5123,75 @@ paths:
                 type: integer
       summary: Get one of the logged alteration intervals
       x-protocol-core: true
+  /api/v2/drill-bits/:
+    get:
+      operationId: drill_bits_retrieve
+      description: 'Each: `id`, `serial_number`, `kind` (bit / reamer), `bit_type`,
+        `size`, `notes`, `is_active`, and `metres_cut` (the sum over THIS project''s
+        shift reports that name it).'
+      summary: The bits and reamers of the project's company
+      parameters:
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Drill Holes
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrillBits'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/drill-collars/:
     get:
       operationId: drill_collars_list
@@ -8065,8 +8138,10 @@ paths:
         set the person behind this credential views and logs into; null for a vendor
         key), `writable_by_this_key` (false on a key that cannot write), `source`
         / `description` (how it was made), `created` and `created_by_role` (the creator''s
-        role in the project — never an email). `export_set` is the pass exports and
-        the ODBC table read. Filter drill samples by pass with `/api/v2/drill-samples/?drill_sample_set=<id>`.'
+        role in the project — never an email). A custom-interval set also names its
+        `table` (null: any table''s rows) and `rows_by_table` (its rows split by custom
+        drill table; the parts add up to `rows`). `export_set` is the pass exports
+        and the ODBC table read. Filter drill samples by pass with `/api/v2/drill-samples/?drill_sample_set=<id>`.'
       summary: Sampling passes (drill-sample sets)
       parameters:
       - in: query
@@ -10335,6 +10410,194 @@ paths:
                 type: integer
       summary: Get one of the logged vein intervals
       x-protocol-core: true
+  /api/v2/drilling-operations/:
+    get:
+      operationId: drilling_operations_retrieve
+      description: 'Computed at read time from the project''s daily shift reports,
+        never stored. Each group (`group_by`: `rig`, `contractor`, `hole`, `core_size`,
+        `method` or `month`) and the `totals` give `shifts`, `rig_days` (a rig-day
+        is one calendar date on one rig, 24 h), `metres`, `metres_per_shift`, `metres_per_rig_day`,
+        `hours_total`, `hours_by_activity`, `standby_hours`, `standby_share`, `events`,
+        `hours_lost_to_events` and `shifts_without_metres`. `definitions` says how
+        each is counted. With `costs=true` (only for a person who may see the project''s
+        rates) each group adds `estimated_cost` and `cost_per_metre` by currency,
+        and `pricing` lists `matched_lines` (which rate line priced what), `unmatched`
+        (work that found no rate, or matched two equally specific lines: never priced,
+        never guessed), `lump_sums_not_spread` and `notes`. Report the unmatched work
+        with any cost you quote.'
+      summary: A project's drilling productivity and estimated cost, from its shift
+        reports
+      parameters:
+      - in: query
+        name: contractor
+        schema:
+          type: string
+      - in: query
+        name: costs
+        schema:
+          type: boolean
+      - in: query
+        name: date_from
+        schema:
+          type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: date_to
+        schema:
+          type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: group_by
+        schema:
+          type: string
+          enum:
+          - contractor
+          - core_size
+          - hole
+          - method
+          - month
+          - rig
+      - in: query
+        name: hole
+        schema:
+          type: string
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: rig
+        schema:
+          type: string
+      tags:
+      - Drill Holes
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrillingOperations'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/drilling-rates/:
+    get:
+      operationId: drilling_rates_retrieve
+      description: 'Only for a person who may see the project''s rates (the drilling
+        manager''s right). Each schedule: `id`, `contractor`, `name`, `currency`,
+        `effective_from`, `effective_to` (null = still in force), `notes`, `external_id`
+        and `lines` (`kind`: per_metre / per_hour / per_day / lump_sum, `amount`,
+        `description`, `depth_from` / `depth_to` band, `method`, `core_size`, `standby`,
+        `activity` code, `custom`). Rates only: geoDB keeps no invoices or payments.'
+      summary: A project's drilling contractor rate schedules
+      parameters:
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Drill Holes
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DrillingRates'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/exports/:
     post:
       operationId: exports_create
@@ -10899,9 +11162,11 @@ paths:
       description: 'Portable-XRF readings, one row per reading: the hole and the depth
         it was taken at, every element value with its units and a `below_detection`
         flag and the instrument / mode that produced it, and the reading session(s)
-        (certificates whose `source_type` is `field_xrf`). Ordered by hole, then depth.
-        A reading-shaped convenience: the same values, one row per sample, element
-        and method, are `assay-results/?source_type=field_xrf`, and every other assay
+        (certificates whose `source_type` is `field_xrf`) with the instrument each
+        session names, its mode / calibration and operator; `instruments` lists the
+        instruments this project''s sessions name. Ordered by hole, then depth. A
+        reading-shaped convenience: the same values, one row per sample, element and
+        method, are `assay-results/?source_type=field_xrf`, and every other assay
         read returns them beside laboratory values, labelled (`source_type`). ⚠️ Field
         XRF is semi-quantitative; check its calibration against laboratory pairs before
         treating it as grade, and never merge it into a laboratory value — say what
@@ -10924,6 +11189,12 @@ paths:
         schema:
           type: string
         description: Element symbols (comma-separated).
+      - in: query
+        name: instrument
+        schema:
+          type: string
+        description: Only the readings of sessions that name this instrument (by id,
+          name or serial number).
       - in: query
         name: limit
         schema:
@@ -10952,6 +11223,183 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FieldXrfReadings'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/field-xrf/averages/:
+    get:
+      operationId: field_xrf_averages_retrieve
+      description: 'Field-XRF readings averaged per hole, interval and element: several
+        shots on one interval (or at one depth) give the mean of the detected readings,
+        how many readings there were, how many were below detection (left out of the
+        mean), the standard deviation and the range, in ppm. Computed each time from
+        the stored readings, which are never changed; `rule` states the grouping.
+        `repeats_only=true` keeps intervals read more than once.'
+      summary: Field XRF readings averaged per interval (computed now, never stored)
+      parameters:
+      - in: query
+        name: bhid
+        schema:
+          type: string
+        description: One or several holes, comma-separated, each by id or exact name.
+      - in: query
+        name: elements
+        schema:
+          type: string
+        description: Element symbols (comma-separated).
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: repeats_only
+        schema:
+          type: boolean
+        description: Only intervals read more than once.
+      tags:
+      - Assays
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldXrfAverages'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/field-xrf/lab-comparison/:
+    get:
+      operationId: field_xrf_lab_comparison_retrieve
+      description: 'Field-XRF readings paired with laboratory values on the same intervals,
+        per element: the pairs (`lab`, `field_xrf`, in ppm), the least-squares line
+        `lab = slope x field_xrf + intercept`, R squared, n and the mean bias (field
+        minus lab, in ppm and as a percentage of the laboratory mean). `pairing_rule`
+        states how readings are paired. `corrected=<element>` adds a CORRECTED view
+        of that element''s readings by its line: computed now, labelled `corrected_field_xrf`,
+        still a field reading and never a laboratory grade. Stored values are never
+        rewritten.'
+      summary: Field XRF against laboratory values on the same intervals (computed
+        now)
+      parameters:
+      - in: query
+        name: bhid
+        schema:
+          type: string
+        description: One or several holes, comma-separated, each by id or exact name.
+      - in: query
+        name: corrected
+        schema:
+          type: string
+        description: 'One element: add its corrected readings.'
+      - in: query
+        name: elements
+        schema:
+          type: string
+        description: Element symbols (comma-separated).
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Assays
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldXrfLabComparison'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -11657,6 +12105,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GuideSectionPage'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/hole-segments/:
+    get:
+      operationId: hole_segments_retrieve
+      description: 'Each segment: `id`, `hole`, `depth_from`, `depth_to` (metres),
+        `method`, `size`, `contractor`, `rig`, `notes`, `external_id` and `custom`
+        (the project''s custom columns of the segment table). Planned and drilled
+        holes alike. Write them with the records endpoint, `model: HoleSegment`.'
+      summary: A project's hole segments (drilling method and size by depth)
+      parameters:
+      - in: query
+        name: hole
+        schema:
+          type: string
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Drill Holes
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HoleSegments'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -13219,6 +13741,87 @@ paths:
                 type: integer
       summary: Get one of the lithology vocabulary
       x-geodb-extension: true
+  /api/v2/logging-setup/:
+    get:
+      operationId: logging_setup_retrieve
+      description: 'How every pick list reads (`pick_list_display`: code, or code
+        - description; records always store the code), the logging page''s name, its
+        tab layout, the named pick lists of the lookup lists and which pick list each
+        place offers (`pick_list_bindings`; a place left out offers the whole list).
+        With `list`, one lookup list: each entry with its description, colour, retired
+        flag, pick lists and how many records hold it. Changed through the records
+        gate (model `LoggingSetup`); column layouts are `ColumnConfiguration` and
+        `CustomIntervalType`.'
+      summary: The project's logging setup
+      parameters:
+      - in: query
+        name: list
+        schema:
+          type: string
+        description: 'A lookup list (Lithology, Formation, Alteration, Mineral, MineralAssemblage,
+          Texture, VeinType, DrillStructureFeatureType): adds its entries, pick lists
+          and the places that offer it.'
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoggingSetup'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/mesh-layers/:
     get:
       operationId: mesh_layers_retrieve
@@ -13330,6 +13933,197 @@ paths:
               schema:
                 type: integer
       x-geodb-extension: true
+  /api/v2/met-test-recoveries/:
+    get:
+      operationId: met_test_recoveries_retrieve
+      description: 'Per process route, ore type and element: `n` (tests with a stated
+        recovery), `mean`, `min`, `max` (percent; a plain mean, one test = one value),
+        the `test_types` and the `tests` (external ids) behind it. `adoptable` is
+        false for tests with no route: a price deck takes a recovery only for a named
+        route. `routes` lists the company''s process routes (code and name). Nothing
+        here changes a deck: adopting a figure is a separate write the user confirms
+        (`MetalEquivalentConfig` update, `terms[].route_recoveries` with `"from_met_tests":
+        true`), and a deck reads route recoveries only when its `process_route` names
+        that route.'
+      summary: Recovery by process route from a project's met tests
+      parameters:
+      - in: query
+        name: element
+        schema:
+          type: string
+        description: Only this element.
+      - in: query
+        name: ore_type
+        schema:
+          type: string
+        description: Only this ore type.
+      - in: query
+        name: process_route
+        schema:
+          type: string
+        description: Only this route.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: test_type
+        schema:
+          type: string
+        description: Only this test type.
+      tags:
+      - Assays
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetTestRecoveries'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/met-tests/:
+    get:
+      operationId: met_tests_retrieve
+      description: 'Every live met test of the project, each with `external_id` (its
+        identity), `test_type`, `process_route` (a route code; `process_route_name`
+        its label), `ore_type`, `material` (`drill_samples` / `point_samples` by name,
+        `intervals` [{hole, from, to}] in METRES, `bulk_sample`), `size` + `size_unit`
+        + `size_basis`, `duration` + `duration_unit`, `laboratory`, `report` (a project
+        document), `test_date`, `results` per element (`grade_unit` names the unit
+        of the head, tail and calculated head grades; `opt` is troy ounces per SHORT
+        ton; `recovery_pct` in percent), `reagents` (`consumption_kg_t`), the project''s
+        own columns under `custom`, and `url`. Write them with the records endpoint,
+        `model: MetTest`.'
+      summary: A project's metallurgical test results
+      parameters:
+      - in: query
+        name: element
+        schema:
+          type: string
+        description: Only tests with a result for this element.
+      - in: query
+        name: external_id
+        schema:
+          type: string
+        description: Only this test.
+      - in: query
+        name: process_route
+        schema:
+          type: string
+        description: Only this route.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: test_type
+        schema:
+          type: string
+        description: Only this test type.
+      tags:
+      - Assays
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetTests'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/metal-equivalents/:
     get:
       operationId: metal_equivalents_retrieve
@@ -13344,8 +14138,10 @@ paths:
         a field-XRF value is never one of its grades (merged sample reads return field
         XRF beside it, labelled). A deck that is `complete: false` renders blanks,
         and `missing` says why (an unstated recovery is never assumed to be 100%).
-        Each deck carries `url` (its page on the web); decks are changed through the
-        records gate (model `MetalEquivalentConfig`).'
+        A deck with a `process_route` values each element at its `route_recoveries`
+        entry for that route (and `ore_type`) instead of the term''s own `recovery_pct`;
+        an element with none for it is "recovery not stated". Each deck carries `url`
+        (its page on the web); decks are changed through the records gate (model `MetalEquivalentConfig`).'
       summary: Metal-equivalent price decks (the configured formula)
       parameters:
       - in: query
@@ -18707,13 +19503,16 @@ paths:
         `is_my_active_set` (the set the person behind this credential views and logs
         into; null for a vendor key), `writable_by_this_key` (false on a key that
         cannot write), `source` / `description` (how it was made), `created` and `created_by_role`
-        (the creator''s role in the project — never an email). `samples` also names
-        the project''s EXPORT sample set (the pass exports and the ODBC table read).
-        `limit` / `offset` page each family''s list, which then carries `count` (its
-        sets in all). Never merge sets; say which set you read; before writing intervals
-        or samples, ask which set if the user has not said: add to an existing one,
-        or create a new one. The answer is keyed by family, not a paged list: `{"project":
-        {...}, "families": {"lithology": {"sets": [...]}, ...}}` (no `results` key).'
+        (the creator''s role in the project — never an email). A custom-interval set
+        also names its `table` (null: any table''s rows) and `rows_by_table` (its
+        rows split by custom drill table; the parts add up to `rows`). `samples` also
+        names the project''s EXPORT sample set (the pass exports and the ODBC table
+        read). `limit` / `offset` page each family''s list, which then carries `count`
+        (its sets in all). Never merge sets; say which set you read; before writing
+        intervals or samples, ask which set if the user has not said: add to an existing
+        one, or create a new one. The answer is keyed by family, not a paged list:
+        `{"project": {...}, "families": {"lithology": {"sets": [...]}, ...}}` (no
+        `results` key).'
       summary: The sets of a project, per family — what to offer before a write
       parameters:
       - in: query
@@ -18751,6 +19550,263 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Sets'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/shift-reports/:
+    get:
+      operationId: shift_reports_list
+      description: 'Daily shift reports: what one drill rig, or one crew with no rig
+        (a support crew, a standby day), did in one shift. A shift is a record of
+        TIME, not a depth interval: reports with no rig, no hole, no depths, zero
+        metres or the same depths are normal. Each row: `id`, `external_id` (the id
+        the writer gave it; null when typed on the web), `shift_date`, `shift` (`day`
+        · `night`), `status` (`draft` · `submitted` · `approved`), `rig` ({`id`, `number`,
+        `type`} or null), `contractor` ({`id`, `name`} or null), `hole` ({`name` as
+        written, `drill_hole_id`: the project''s drill hole it is linked to, or null},
+        or null), `depth_from_m` / `depth_to_m` (hole depth at shift start / end,
+        METRES), `drilled_m` / `recovered_m` (as reported, METRES), `driller` / `helper`
+        / `supervisor` (names), `weather`, `comments`, `activities` (each `activity`,
+        `code`, `hours`, `time_start`, `time_stop`, `depth_from_m`, `depth_to_m`,
+        `notes`), `consumables` (each `name`, `quantity`, `notes`), `core_size`, `bits`
+        (each `serial_number`, `kind`, `metres_cut`, `depth_from_m`, `depth_to_m`,
+        `notes`, `custom`), `casing` (each `size`, `depth_from_m`, `depth_to_m`, `outcome`
+        left / pulled, `notes`, `custom`), `events` (each `event_type`, `depth_m`,
+        `hours_lost`, `notes`, `custom`), `extra` (the sheet columns with no field
+        of their own, and the shift-report custom columns), `submitted_at`, `created_at`,
+        `updated_at` and `url` (its web page). Any value may be null. Nothing is summed
+        here. To add or change shift reports use the records endpoint with `model:
+        DailyShiftReport`. Newest shift first; `limit` / `offset` page, `count` /
+        `next` / `previous` say where you are.'
+      summary: A project's daily shift reports
+      parameters:
+      - in: query
+        name: contractor
+        schema:
+          type: string
+        description: Only shifts of this contractor (its name, any case).
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: Only shifts on or after this date (YYYY-MM-DD).
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: Only shifts on or before this date (YYYY-MM-DD).
+      - in: query
+        name: external
+        schema:
+          type: string
+        description: Only the shift report with this `external_id` (the id its writer
+          gave it).
+      - in: query
+        name: hole
+        schema:
+          type: string
+        description: Only shifts on this hole (its name, any case).
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Shift reports per page (default 100, at most 500).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Shift reports to skip (default 0).
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: rig
+        schema:
+          type: string
+        description: Only shifts of this rig (its number, any case).
+      - in: query
+        name: shift
+        schema:
+          type: string
+          enum:
+          - day
+          - night
+        description: Only day or night shifts.
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - draft
+          - submitted
+        description: Only shift reports in this status.
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: 'Narrow to one project this credential can read, by its id or
+          its exact name (case does not matter). A value that names no readable project
+          is refused with `invalid_parameter` — never an empty list. The JSON natural
+          key some app endpoints take (`{"name": …, "company": …}`) is not a form
+          this parameter accepts: it is refused with `invalid_parameter` too — send
+          the id.'
+      - in: query
+        name: company_id
+        schema:
+          type: string
+        description: The company this read is about, by its id (see `company`).
+      - in: query
+        name: company
+        schema:
+          type: string
+        description: 'The company this read is about, by its id or its exact name
+          (case does not matter): a company-level table (laboratories, methods, standards,
+          QC types) answers that company; with `scope=company` a project-level list
+          answers every project of it this credential can read. A value that names
+          no company this credential can read is refused with `invalid_parameter`.'
+      tags:
+      - Drill Holes
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftReports'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/shift-reports/{id}/:
+    get:
+      operationId: shift_reports_retrieve
+      description: 'Daily shift reports: what one drill rig, or one crew with no rig
+        (a support crew, a standby day), did in one shift. A shift is a record of
+        TIME, not a depth interval: reports with no rig, no hole, no depths, zero
+        metres or the same depths are normal. Each row: `id`, `external_id` (the id
+        the writer gave it; null when typed on the web), `shift_date`, `shift` (`day`
+        · `night`), `status` (`draft` · `submitted` · `approved`), `rig` ({`id`, `number`,
+        `type`} or null), `contractor` ({`id`, `name`} or null), `hole` ({`name` as
+        written, `drill_hole_id`: the project''s drill hole it is linked to, or null},
+        or null), `depth_from_m` / `depth_to_m` (hole depth at shift start / end,
+        METRES), `drilled_m` / `recovered_m` (as reported, METRES), `driller` / `helper`
+        / `supervisor` (names), `weather`, `comments`, `activities` (each `activity`,
+        `code`, `hours`, `time_start`, `time_stop`, `depth_from_m`, `depth_to_m`,
+        `notes`), `consumables` (each `name`, `quantity`, `notes`), `core_size`, `bits`
+        (each `serial_number`, `kind`, `metres_cut`, `depth_from_m`, `depth_to_m`,
+        `notes`, `custom`), `casing` (each `size`, `depth_from_m`, `depth_to_m`, `outcome`
+        left / pulled, `notes`, `custom`), `events` (each `event_type`, `depth_m`,
+        `hours_lost`, `notes`, `custom`), `extra` (the sheet columns with no field
+        of their own, and the shift-report custom columns), `submitted_at`, `created_at`,
+        `updated_at` and `url` (its web page). Any value may be null. Nothing is summed
+        here. To add or change shift reports use the records endpoint with `model:
+        DailyShiftReport`.'
+      summary: One daily shift report
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Drill Holes
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftReport'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -25055,10 +26111,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/DepthModeEnum'
           description: |-
-            'interval' (from/to) or 'point' (one depth, stored from == to).
+            'interval' (from/to), 'point' (one depth, stored from == to) or 'table' (no hole or depth: rows are not downhole).
 
             * `interval` - Interval
             * `point` - Point
+            * `table` - Table (no hole or depth)
         default_set:
           type: object
           nullable: true
@@ -25534,10 +26591,12 @@ components:
       enum:
       - interval
       - point
+      - table
       type: string
       description: |-
         * `interval` - Interval
         * `point` - Point
+        * `table` - Table (no hole or depth)
     DesurveyMethodEnum:
       enum:
       - minimum_curvature
@@ -26013,6 +27072,24 @@ components:
       - name
       - project
       additionalProperties: false
+    DrillBits:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        bits:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - bits
+      - count
+      - project
+      additionalProperties: false
     DrillCollarRead:
       type: object
       properties:
@@ -26466,11 +27543,13 @@ components:
         depth_from:
           type: number
           format: double
+          nullable: true
           description: Top of this interval, measured ALONG the hole from the collar,
             in `length_units`.
         depth_to:
           type: number
           format: double
+          nullable: true
           description: Base of this interval, measured ALONG the hole from the collar,
             in `length_units`.
         display_units:
@@ -26553,6 +27632,19 @@ components:
           description: 'Units the record''s DEPTH and LENGTH values are stored in:
             `M` (metres) or `FT` (feet). Stored units, not a display preference —
             read every depth against this.'
+        sample:
+          type: string
+          readOnly: true
+          nullable: true
+        contractor:
+          type: string
+          readOnly: true
+          nullable: true
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         date_created:
           type: string
           format: date
@@ -26622,16 +27714,17 @@ components:
             with an update.
       required:
       - bhid
+      - contractor
       - custom_interval_set
       - date_created
-      - depth_from
-      - depth_to
       - display_units
       - id
       - images
       - last_edited
       - project
+      - sample
       - type
+      - uuid
       - value
       - xyz_from
       - xyz_to
@@ -28161,10 +29254,12 @@ components:
           description: 'Why the positions are what they are: `ok` — both ends desurveyed;
             `no_trace` — the hole has no computed trace, or its trace does not reach
             this depth (the end it reaches is still sent; the WGS84 twins need both
-            ends); `no_local_grid` — the project has no local grid, so nothing can
-            be placed; `not_requested` — the read asked `include_xyz=false`; `failed`
-            — the collar could not be placed on the grid (no collar position, or a
-            transform error).'
+            ends); `elevation_from_terrain` — both ends desurveyed, but the hole stores
+            no collar elevation, so its trace starts at the terrain height under the
+            collar, read now and never stored (not a surveyed height); `no_local_grid`
+            — the project has no local grid, so nothing can be placed; `not_requested`
+            — the read asked `include_xyz=false`; `failed` — the collar could not
+            be placed on the grid (no collar position, or a transform error).'
           readOnly: true
         images:
           type: array
@@ -29884,6 +30979,60 @@ components:
       - project
       - vein_count
       additionalProperties: false
+    DrillingOperations:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        group_by:
+          type: string
+        filters:
+          type: object
+          additionalProperties: {}
+        definitions:
+          type: object
+          additionalProperties: {}
+        groups:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        totals:
+          type: object
+          additionalProperties: {}
+        costs_included:
+          type: boolean
+        pricing:
+          type: object
+          additionalProperties: {}
+      required:
+      - costs_included
+      - definitions
+      - filters
+      - group_by
+      - groups
+      - project
+      - totals
+      additionalProperties: false
+    DrillingRates:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        schedules:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - project
+      - schedules
+      additionalProperties: false
     ElevationData:
       type: object
       properties:
@@ -30662,6 +31811,65 @@ components:
             Values are whatever the customer stored (string, number, boolean or null).
             Calculated custom fields appear under the same prefix and are read-only.'
       additionalProperties: false
+    FieldXrfAverages:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        rule:
+          type: string
+        units:
+          type: string
+          description: Units for this value (e.g. `ppm`, `ppb`, `pct`, `g/t`, `oz/ton`).
+            Per value — always read it beside the value rather than assuming a project-wide
+            unit.
+        source_type:
+          type: string
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - project
+      - rows
+      - rule
+      - source_type
+      - units
+      additionalProperties: false
+    FieldXrfLabComparison:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        pairing_rule:
+          type: string
+        units:
+          type: string
+          description: Units for this value (e.g. `ppm`, `ppb`, `pct`, `g/t`, `oz/ton`).
+            Per value — always read it beside the value rather than assuming a project-wide
+            unit.
+        sources_used:
+          type: array
+          items:
+            type: string
+        elements:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        corrected:
+          type: object
+          additionalProperties: {}
+      required:
+      - elements
+      - pairing_rule
+      - project
+      - sources_used
+      - units
+      additionalProperties: false
     FieldXrfReadings:
       type: object
       properties:
@@ -30670,6 +31878,11 @@ components:
           additionalProperties: {}
         count:
           type: integer
+        instruments:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
         results:
           type: array
           items:
@@ -30677,6 +31890,7 @@ components:
             additionalProperties: {}
       required:
       - count
+      - instruments
       - project
       - results
       additionalProperties: false
@@ -31095,6 +32309,24 @@ components:
       - summary
       - title
       - version
+      additionalProperties: false
+    HoleSegments:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        segments:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - project
+      - segments
       additionalProperties: false
     IdSchemeEnum:
       enum:
@@ -31904,6 +33136,37 @@ components:
             Values are whatever the customer stored (string, number, boolean or null).
             Calculated custom fields appear under the same prefix and are read-only.'
       additionalProperties: false
+    LoggingSetup:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        quick_log_name:
+          type: string
+        pick_lists:
+          type: array
+          items: {}
+        pick_list_bindings:
+          type: object
+          additionalProperties: {}
+        places:
+          type: array
+          items: {}
+        list:
+          type: object
+          additionalProperties: {}
+        url:
+          type: string
+          nullable: true
+      required:
+      - pick_list_bindings
+      - pick_lists
+      - places
+      - project
+      - quick_log_name
+      - url
+      additionalProperties: false
     MeshLayers:
       type: object
       properties:
@@ -31934,6 +33197,54 @@ components:
       - previous
       - project
       - url
+      additionalProperties: false
+    MetTestRecoveries:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        routes:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        groups:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        units:
+          type: string
+          description: Units for this value (e.g. `ppm`, `ppb`, `pct`, `g/t`, `oz/ton`).
+            Per value — always read it beside the value rather than assuming a project-wide
+            unit.
+        note:
+          type: string
+      required:
+      - groups
+      - note
+      - project
+      - routes
+      - units
+      additionalProperties: false
+    MetTests:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - project
+      - results
       additionalProperties: false
     MetalEquivalents:
       type: object
@@ -32480,6 +33791,13 @@ components:
       - GeophysicalSurvey
       - GeophysicalSurveyLine
       - Road
+      - DailyShiftReport
+      - DSRBitUsage
+      - DSRCasing
+      - DSREvent
+      - HoleSegment
+      - RateLine
+      - MetTest
       type: string
       description: |-
         Which kind of record a custom-field schema applies to.
@@ -32511,6 +33829,13 @@ components:
         * `GeophysicalSurvey` — records served by `/api/v2/geophysical-surveys/`
         * `GeophysicalSurveyLine` — carries custom fields, but is not readable with an access grant
         * `Road` — records served by `/api/v2/roads/`
+        * `DailyShiftReport` — carries custom fields, but is not readable with an access grant
+        * `DSRBitUsage` — carries custom fields, but is not readable with an access grant
+        * `DSRCasing` — carries custom fields, but is not readable with an access grant
+        * `DSREvent` — carries custom fields, but is not readable with an access grant
+        * `HoleSegment` — carries custom fields, but is not readable with an access grant
+        * `RateLine` — carries custom fields, but is not readable with an access grant
+        * `MetTest` — carries custom fields, but is not readable with an access grant
     MonumentTypeEnum:
       enum:
       - POST
@@ -40474,6 +41799,174 @@ components:
       - families
       - project
       additionalProperties: false
+    ShiftReport:
+      type: object
+      properties:
+        shift_report:
+          $ref: '#/components/schemas/ShiftReportRow'
+      required:
+      - shift_report
+      additionalProperties: false
+    ShiftReportRow:
+      type: object
+      properties:
+        id:
+          type: integer
+        external_id:
+          type: string
+          nullable: true
+        shift_date:
+          type: string
+          format: date
+        shift:
+          type: string
+        status:
+          type: string
+        rig:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        contractor:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        hole:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        depth_from_m:
+          type: number
+          format: double
+          nullable: true
+        depth_to_m:
+          type: number
+          format: double
+          nullable: true
+        drilled_m:
+          type: number
+          format: double
+          nullable: true
+        recovered_m:
+          type: number
+          format: double
+          nullable: true
+        driller:
+          type: string
+          nullable: true
+        helper:
+          type: string
+          nullable: true
+        supervisor:
+          type: string
+          nullable: true
+        weather:
+          type: string
+          nullable: true
+        comments:
+          type: string
+          nullable: true
+        activities:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        consumables:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        core_size:
+          type: string
+          nullable: true
+        bits:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        casing:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        extra:
+          type: object
+          additionalProperties: {}
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        url:
+          type: string
+      required:
+      - activities
+      - bits
+      - casing
+      - comments
+      - consumables
+      - contractor
+      - core_size
+      - created_at
+      - depth_from_m
+      - depth_to_m
+      - drilled_m
+      - driller
+      - events
+      - external_id
+      - extra
+      - helper
+      - hole
+      - id
+      - recovered_m
+      - rig
+      - shift
+      - shift_date
+      - status
+      - submitted_at
+      - supervisor
+      - updated_at
+      - url
+      - weather
+      additionalProperties: false
+    ShiftReports:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        url:
+          type: string
+        count:
+          type: integer
+          description: Every shift report the filters match, across all pages.
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShiftReportRow'
+      required:
+      - count
+      - next
+      - previous
+      - project
+      - results
+      - url
+      additionalProperties: false
     SiteTypeEnum:
       enum:
       - SW
@@ -43223,6 +44716,7 @@ components:
       - no_local_grid
       - not_requested
       - failed
+      - elevation_from_terrain
     ZoneTypeEnum:
       enum:
       - MRK
@@ -43351,10 +44845,12 @@ components:
           description: 'Why the positions are what they are: `ok` — both ends desurveyed;
             `no_trace` — the hole has no computed trace, or its trace does not reach
             this depth (the end it reaches is still sent; the WGS84 twins need both
-            ends); `no_local_grid` — the project has no local grid, so nothing can
-            be placed; `not_requested` — the read asked `include_xyz=false`; `failed`
-            — the collar could not be placed on the grid (no collar position, or a
-            transform error).'
+            ends); `elevation_from_terrain` — both ends desurveyed, but the hole stores
+            no collar elevation, so its trace starts at the terrain height under the
+            collar, read now and never stored (not a surveyed height); `no_local_grid`
+            — the project has no local grid, so nothing can be placed; `not_requested`
+            — the read asked `include_xyz=false`; `failed` — the collar could not
+            be placed on the grid (no collar position, or a transform error).'
           readOnly: true
         values:
           type: object
@@ -43691,6 +45187,27 @@ components:
                   finish_filter:
                     type: integer
                     nullable: true
+        see_guide:
+          type: array
+          description: The guide sections that change how this answer should be read
+            — read them before reporting from it. Each names the topic, the section,
+            its path (GET it, no key needed beyond this one) and why it matters here.
+          items:
+            type: object
+            properties:
+              topic:
+                type: string
+              section:
+                type: string
+              url:
+                type: string
+              why:
+                type: string
+            required:
+            - topic
+            - section
+            - url
+            - why
         source_type:
           type: string
           nullable: true
@@ -43802,7 +45319,8 @@ tags:
   description: 'The holes themselves: collar location and orientation, the downhole
     survey stations that bend the trace, the pads holes are drilled from, and the
     computed trace. Start here — almost everything else in the drilling data references
-    a hole.'
+    a hole. The daily shift reports of the rigs and crews (time, not depth intervals)
+    are here too.'
 - name: Drill Intervals
   description: 'What was logged down a hole, as depth-from/depth-to intervals: lithology,
     alteration, structure, mineralization, veins, RQD and geotechnical runs, spectral

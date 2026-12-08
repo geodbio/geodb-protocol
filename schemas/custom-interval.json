@@ -27,12 +27,18 @@
       "description": "Natural key of the drill hole: `{\"hole_id\", \"project\", \"company\"}`."
     },
     "depth_from": {
-      "type": "number",
+      "type": [
+        "number",
+        "null"
+      ],
       "format": "double",
       "description": "Top of this interval, measured ALONG the hole from the collar, in `length_units`."
     },
     "depth_to": {
-      "type": "number",
+      "type": [
+        "number",
+        "null"
+      ],
       "format": "double",
       "description": "Base of this interval, measured ALONG the hole from the collar, in `length_units`."
     },
@@ -193,6 +199,25 @@
       "type": "string",
       "description": "* `M` - Meters\n* `FT` - Feet"
     },
+    "sample": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contractor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "uuid": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
     "date_created": {
       "type": [
         "string",
@@ -300,16 +325,17 @@
   },
   "required": [
     "bhid",
+    "contractor",
     "custom_interval_set",
     "date_created",
-    "depth_from",
-    "depth_to",
     "display_units",
     "id",
     "images",
     "last_edited",
     "project",
+    "sample",
     "type",
+    "uuid",
     "value",
     "xyz_from",
     "xyz_to"

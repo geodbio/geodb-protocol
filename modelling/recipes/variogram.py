@@ -37,6 +37,17 @@ input from the API pulls it makes, the key from the environment.
     export GEODB_SESSION_KEY=...        # or GEODB_TOKEN for a key of your own
     uv run variogram.py parameters.json
 
+Nothing is written to geoDB before the user says yes. A run first builds
+and checks, keeps what it would file in the working folder, and sends the
+server's DRY RUN of each write: it prints what would be written, every
+warning and every failed check, and stops. Show the user; after their yes,
+run it again with ``--confirm <the token it printed>``: it rebuilds,
+refuses if the output or its target differs from the one shown (the data
+or the settings changed), uploads, dry runs the last write and files it. If that last dry
+run warns, it stops again; after the user accepts, add ``--accept-warnings
+<the codes they accepted>`` (the uploaded files are re-used, never sent twice). ``"dry_run": true`` in
+the parameters builds and checks with nothing sent at all.
+
 Offline, with no key (an audit package):
 
     uv run variogram.py parameters.json --inputs ./snapshot/ [--check-against manifest.json]
@@ -93,7 +104,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-RECIPE_VERSION = '1.0'
+RECIPE_VERSION = '1.1'
 
 DEFAULTS = {
     'project': None,            # the project id (required)
@@ -104,7 +115,7 @@ DEFAULTS = {
     'made_by': None,
     'dry_run': False,
     'source_type': 'lab',       # laboratory values only (never pool field XRF silently)
-    'sample_set': None,         # one sampling pass, by id; required when the project has several
+    'sample_set': None,         # one sampling pass, its id or exact name; required when the project has several
     'composite_length': 2.0,    # metres down the hole
     'min_coverage': 0.5,        # the share of a composite's length its valued samples must cover, else it is dropped
     'bdl': 'half',              # a below-detection result counts as half its detection limit
@@ -145,8 +156,9 @@ CAVEAT = ('A fitted variogram of drill composites, an interpretation for review.
 BASE = os.environ.get('GEODB_BASE_URL', 'https://api.geodb.io').rstrip('/')
 SNAPSHOT_INDEX = 'inputs.json'
 GRID_FIELDS = ['crs_epsg', 'origin_x', 'origin_y', 'rotation_degrees']
-SAMPLE_FIELDS = ['id', 'bhid', 'depth_from', 'depth_to', 'xyz_from', 'xyz_to', 'set_id']
-VALUE_FIELDS = ['sample_type', 'sample_id', 'excluded', 'value', 'units', 'below_detection', 'detection_limit']
+SAMPLE_FIELDS = ['id', 'name', 'bhid', 'depth_from', 'depth_to', 'xyz_from', 'xyz_to', 'set_id']
+VALUE_FIELDS = ['sample_type', 'sample_id', 'sample_name', 'excluded', 'value', 'units', 'below_detection',
+                'detection_limit']
 DOMAIN_FIELDS = ['id', 'domain']
 OUTPUT_FILE = 'variogram.json'
 LOG = []
@@ -865,11 +877,53 @@ def read_domain_file(path, column):
     return [{'id': int(i), 'domain': (None if t in (None, '') else str(t))} for i, t in zip(ids, tags, strict=True)]
 
 
-def upload(p, data, file_name, category='OT'):
-    """A file as a project file: upload_start, PUT the blocks, upload_commit."""
-    _answer, started = write({'model': 'ProjectFile', 'intent': 'upload_start', 'dry_run': False, 'records': [
+# --------------------------------------------------------------------------- #
+# Filing: the server's dry run first; the write only after the user's yes     #
+# --------------------------------------------------------------------------- #
+#: The files an online run uploaded, by project and content hash: a run that
+#: stopped at a warning re-uses them when it is run again (never uploads twice).
+UPLOADED = 'uploaded.json'
+
+
+def server_dry_run(body):
+    """The server's dry run of one write (nothing is written): what it would
+    do and every warning. A refusal stops the run (``write``)."""
+    answer, row = write({**body, 'dry_run': True})
+    out = {'model': body['model'], 'intent': body['intent'], 'status': row.get('status'),
+           'warnings': [{'code': w.get('code'), 'detail': w.get('detail') or w.get('message')}
+                        for w in (answer.get('warnings') or []) + (row.get('warnings') or [])]}
+    if row.get('result') is not None:
+        out['result'] = row['result']
+    if answer.get('before_writing'):
+        out['before_writing'] = answer['before_writing']
+    return out
+
+
+def upload_body(p, data, file_name, category):
+    """The ``upload_start`` write of one file (sent as a dry run first)."""
+    return {'model': 'ProjectFile', 'intent': 'upload_start', 'records': [
         {'project': p['project'], 'file_name': file_name, 'size': len(data), 'category': category,
-         'name': file_name.rsplit('.', 1)[0]}]})
+         'name': file_name.rsplit('.', 1)[0]}]}
+
+
+def _uploaded():
+    try:
+        with open(UPLOADED, encoding='utf-8') as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def upload(p, data, file_name, category):
+    """A file as a project file: upload_start, PUT the blocks, upload_commit.
+    Called only after the user's yes. A file this folder already uploaded to
+    the project (the same bytes) is not sent again: its id is re-used."""
+    key = f'{p["project"]}:{hashlib.sha256(data).hexdigest()}'
+    done = _uploaded()
+    if key in done:
+        say(f'{file_name}: already uploaded as project file {done[key]}, re-used')
+        return done[key]
+    _answer, started = write({**upload_body(p, data, file_name, category), 'dry_run': False})
     plan = started['result']
     for block in plan['blocks']:
         url = block.get('url') or plan['put']['url_template'].replace('{block_id}', urllib.parse.quote(block['id']))
@@ -877,7 +931,56 @@ def upload(p, data, file_name, category='OT'):
         call('PUT', url, raw=data[block['offset']:block['offset'] + block['length']],
              headers={'Content-Type': 'application/octet-stream'})
     _answer, committed = write(plan['commit'] | {'dry_run': False}, key=str(uuid.uuid4()))
-    return committed['result']['id']
+    done[key] = committed['result']['id']
+    with open(UPLOADED, 'w', encoding='utf-8') as handle:
+        json.dump(done, handle, indent=2)
+    return done[key]
+
+
+def wait_for_yes(summary, would_write, answers, checks, token):
+    """Stop before any write: print what would be written, the server's dry
+    run of it and every failed check. Nothing is written until the user says
+    yes and the recipe runs again with ``--confirm <token>``."""
+    sys.stdout.write(json.dumps({
+        **summary, 'filed': False, 'waiting_for_yes': True, 'would_write': would_write, 'dry_runs': answers,
+        'failed_checks': [c['name'] for c in checks if not c['pass']],
+        'next': (f'Show the user what would be written, the dry runs\' warnings and any failed check. Only after '
+                 f'their yes, run again with --confirm {token}. Nothing was written.')}, indent=2) + '\n')
+
+
+def confirm_token(output_sha256, p):
+    """What ``--confirm`` names: this output AND where it is filed (project,
+    the layer or run it replaces, its name), so a yes never carries over to
+    other bytes or another target."""
+    target = {key: p.get(key) for key in ('project', 'layer', 'run', 'name', 'made_by')}
+    text = json.dumps({'output': output_sha256, 'target': target}, sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:32]
+
+
+def confirmed(options, token):
+    """The run may write: ``--confirm`` names this very output and target
+    (the data or the settings did not change since the user saw it)."""
+    if options['confirm'] != token:
+        raise SystemExit(f'--confirm {options["confirm"]} is not this run ({token}): the data, the parameters or '
+                         f'the target changed since the user saw the dry run. Show them the new one. Nothing was '
+                         f'written.')
+
+
+def stop_at_warnings(summary, answer, options, uploaded):
+    """After the uploads, the last dry run (the one that needs the uploaded
+    files) carries a warning the user has not accepted: stop and say so.
+    ``--accept-warnings`` names the codes the user accepted after seeing
+    them; any other code stops the run. True = stopped."""
+    unaccepted = sorted({w['code'] for w in answer['warnings']} - options['accept_warnings'])
+    if not unaccepted:
+        return False
+    sys.stdout.write(json.dumps({
+        **summary, 'filed': False, 'waiting_for_yes': True, 'dry_runs': [answer], 'uploaded': uploaded,
+        'next': (f'The dry run returned warnings: show them to the user. Only after their yes, run again with '
+                 f'--confirm {options["confirm"]} --accept-warnings {",".join(unaccepted)} (the uploaded files '
+                 f'are re-used). Nothing else was written.')},
+        indent=2) + '\n')
+    return True
 
 
 def now():
@@ -928,17 +1031,24 @@ def say(line):
 
 
 def arguments(argv):
-    """``parameters.json [--inputs FOLDER] [--check-against manifest.json]``."""
-    args, options = [], {'inputs': None, 'check_against': None}
+    """``parameters.json [--inputs FOLDER] [--check-against manifest.json] [--confirm TOKEN
+    [--accept-warnings CODE,...]]``."""
+    args, options = [], {'inputs': None, 'check_against': None, 'confirm': None, 'accept_warnings': set()}
     rest = list(argv[1:])
     while rest:
         word = rest.pop(0)
-        if word in ('--inputs', '--check-against'):
+        if word in ('--inputs', '--check-against', '--confirm'):
             if not rest:
-                raise SystemExit(f'{word} needs a path.')
+                raise SystemExit(f'{word} needs a value.')
             options[word[2:].replace('-', '_')] = rest.pop(0)
+        elif word == '--accept-warnings':
+            if not rest:
+                raise SystemExit('--accept-warnings needs the warning codes the user accepted, comma-separated.')
+            options['accept_warnings'] = {code.strip() for code in rest.pop(0).split(',') if code.strip()}
         else:
             args.append(word)
+    if options['inputs'] and (options['confirm'] or options['accept_warnings']):
+        raise SystemExit('An offline re-run (--inputs) files nothing; --confirm is for an online run.')
     return args, options
 
 
@@ -950,15 +1060,14 @@ def pull_inputs(p, snapshot=None):
     grade-shell recipe's three pulls, the same fields), plus the domain tags
     when a ``domain_file`` is named, reduced to its fingerprinted fields."""
     project = p['project']
+    sample_filters, value_filters = pass_filters(p)
     inputs = [
         {'what': 'the project local grid', 'read': f'projects/{project}/coordinate-system/', 'filters': {},
          'fields': GRID_FIELDS},
         {'what': 'drill samples: depths and desurveyed positions on the local grid', 'read': 'drill-samples/',
-         'filters': {'project_id': project}, 'fields': SAMPLE_FIELDS},
+         'filters': sample_filters, 'fields': SAMPLE_FIELDS},
         {'what': f'laboratory values of {p["element"]} (the drill samples\' rows are used)',
-         'read': 'assay-results/',
-         'filters': {'project_id': project, 'element': p['element'], 'source_type': p['source_type']},
-         'fields': VALUE_FIELDS},
+         'read': 'assay-results/', 'filters': value_filters, 'fields': VALUE_FIELDS},
     ]
     if p['domain_file']:
         inputs.append({'what': 'domain tags of the drill samples, made by domain_coding.py (re-make them before '
@@ -977,7 +1086,7 @@ def pull_inputs(p, snapshot=None):
         if not grid:
             raise SystemExit('This project has no local grid (no located data yet, or a custom calibrated mine '
                              'grid). Tell the user; nothing was built.')
-        pulled = [[grid], pull('drill-samples/', **inputs[1]['filters']), pull('assay-results/', **inputs[2]['filters'])]
+        pulled = [[grid], pull_samples(inputs[1]['filters']), pull('assay-results/', **inputs[2]['filters'])]
         if p['domain_file']:
             pulled.append(read_domain_file(p['domain_file'], p['domain_column']))
         texts = []
@@ -987,19 +1096,83 @@ def pull_inputs(p, snapshot=None):
     rows = [[json.loads(t) for t in group] for group in texts]
     grid, samples, values = rows[0][0], rows[1], rows[2]
     tags = {r['id']: r['domain'] for r in rows[3]} if len(rows) > 3 else None
-    sets = sorted({s.get('set_id') for s in samples if s.get('set_id') is not None})
-    if p['sample_set'] is None and len(sets) > 1:
-        raise SystemExit(f'This project has {len(sets)} sampling passes (set ids {sets}). Two passes over the same '
-                         f'ground would be counted twice: ask the user which one and set "sample_set".')
-    kept = [{**s, 'hole': s['bhid']['hole_id'] if isinstance(s['bhid'], dict) else s['bhid']} for s in samples
-            if p['sample_set'] is None or s.get('set_id') == p['sample_set']]
+    kept = [{**s, 'hole': s['bhid']['hole_id'] if isinstance(s['bhid'], dict) else s['bhid']}
+            for s in one_pass(p, samples, inputs[1]['filters'])]
+    values = join_values(kept, values)            # joined over the whole pass, then narrowed with the samples
     domain = p['domain']['tag'] if isinstance(p['domain'], dict) else p['domain']
     if domain is not None:
         if tags is None:
             raise SystemExit('"domain" is set but no "domain_file" names the tags. Run domain_coding.py first.')
         kept = [s for s in kept if tags.get(s['id']) == str(domain)]
-    values = [v for v in values if v.get('sample_type') == 'drill' and not v.get('excluded')]
     return grid, kept, values, inputs, texts
+
+
+def pass_filters(p):
+    """The filters of the samples' pull and the values' pull. A named
+    sampling pass (``sample_set``: its id or exact name) goes on BOTH, so the
+    server answers only that pass's samples and only their values; with none
+    named, a project with several passes is refused by the server
+    (``set_choice_required``) before anything is computed."""
+    narrow = {'set': p['sample_set']} if p['sample_set'] is not None else {}
+    return ({'project_id': p['project'], **narrow},
+            {'project_id': p['project'], 'element': p['element'], 'source_type': p['source_type'], **narrow})
+
+
+def pull_samples(filters):
+    """The drill samples' pull, with what to do when the project has several
+    sampling passes and none is named."""
+    try:
+        return pull('drill-samples/', **filters)
+    except SystemExit as stop:
+        if 'set_choice_required' not in str(stop):
+            raise
+        raise SystemExit(f'{stop}\n  This project has several sampling passes. Two passes over the same ground '
+                         f'would be counted twice: ask the user which one and set "sample_set" (its id or exact '
+                         f'name). Nothing was built.') from None
+
+
+def one_pass(p, sample_rows, filters):
+    """The samples of one sampling pass. Pulled with the pass named, every row
+    is in it (rows with no stored pass read as the project's default pass, as
+    the server serves them). A snapshot pulled without a pass (an older run)
+    is narrowed here, as that run did."""
+    if 'set' in filters:
+        return list(sample_rows)
+    sets = sorted({s.get('set_id') for s in sample_rows if s.get('set_id') is not None})
+    if p['sample_set'] is None and len(sets) > 1:
+        raise SystemExit(f'This project has {len(sets)} sampling passes (set ids {sets}). Two passes over the same '
+                         f'ground would be counted twice: ask the user which one and set "sample_set".')
+    return [s for s in sample_rows if p['sample_set'] is None or s.get('set_id') == p['sample_set']]
+
+
+def join_values(samples, value_rows):
+    """The laboratory values of ``samples``, each keyed to its sample's id.
+    A value names its sample by id (the first live drill sample of that name
+    in the project) and by name (the laboratory's key). Within one pass a name
+    is one sample, so a value whose id is another pass's sample of the same
+    name joins by name; a value that matches no sample here is left out and
+    counted in the log. This function and :func:`one_pass` are the same in
+    every reference recipe that reads laboratory values: change them together."""
+    ids = {s['id'] for s in samples}
+    by_name = {}
+    for s in samples:
+        if s.get('name') is not None:
+            by_name.setdefault(s['name'], []).append(s['id'])
+    joined, unmatched = [], 0
+    for v in value_rows:
+        if v.get('sample_type') != 'drill' or v.get('excluded'):
+            continue
+        if v.get('sample_id') in ids:
+            joined.append(v)
+            continue
+        named = by_name.get(v.get('sample_name')) or []
+        if len(named) == 1:
+            joined.append({**v, 'sample_id': named[0]})
+        else:
+            unmatched += 1
+    if unmatched:
+        say(f'{unmatched} drill values match no sample of the pass used and were left out')
+    return joined
 
 
 def sample_grades(p, values):
@@ -1386,31 +1559,55 @@ def main(argv):
     with open(OUTPUT_FILE, 'wb') as handle:
         handle.write(table_bytes)
     manifest['inputs'] = [{k: v for k, v in item.items() if k != 'snapshot'} for item in inputs]
+    # What would be filed, kept here for the user to look at before any yes.
+    with open('manifest.json', 'w', encoding='utf-8') as handle:
+        json.dump(manifest, handle, indent=2)
+    with open('run_log.txt', 'w', encoding='utf-8') as handle:
+        handle.write('\n'.join(LOG) + '\n')
     if p['dry_run']:
-        with open('manifest.json', 'w', encoding='utf-8') as handle:
-            json.dump(manifest, handle, indent=2)
-        with open('run_log.txt', 'w', encoding='utf-8') as handle:
-            handle.write('\n'.join(LOG) + '\n')
         sys.stdout.write(json.dumps({**summary, 'filed': False,
                                      'wrote': [OUTPUT_FILE, 'manifest.json', 'run_log.txt', snapshot]}, indent=2) + '\n')
         return
 
+    # Filing. The server's dry run first; nothing is written before the user's yes (--confirm).
+    snapshots = []
     for index, item in enumerate(inputs):
         with open(os.path.join(snapshot, item['snapshot']), 'rb') as handle:
-            data = handle.read()
+            snapshots.append((index, item, handle.read()))
+
+    def body_of(run_manifest):
+        run = {'manifest': run_manifest, 'recipe': recipe, 'recipe_name': os.path.basename(__file__),
+               'log': '\n'.join(LOG)}
+        if p['run'] is None:
+            return {'model': 'ModelRun', 'intent': 'create', 'records': [{'project': p['project'], 'name': name,
+                                                                           'run': run}]}
+        return {'model': 'ModelRun', 'intent': 'update', 'records': [{'id': p['run'], 'run': run}]}
+
+    if not options['confirm']:
+        answers = [server_dry_run(upload_body(p, data, item['snapshot'], 'OT')) for _i, item, data in snapshots]
+        # The run itself, dry run without its snapshot files (they are uploaded only after the yes).
+        answers.append(server_dry_run(body_of(manifest)))
+        would_write = ([f'project file {item["snapshot"]} ({len(data):,} bytes, the input snapshot of pull {i})'
+                        for i, item, data in snapshots]
+                       + [(f'a new variogram model run "{name}"' if p['run'] is None else
+                           f'the next version of model run {p["run"]}') + ' (manifest, recipe, log)'])
+        wait_for_yes(summary, would_write, answers, checks, confirm_token(table_sha256, p))
+        return
+    confirmed(options, confirm_token(table_sha256, p))
+    uploaded = []
+    for index, item, data in snapshots:
+        stored = upload(p, data, item['snapshot'], 'OT')
+        uploaded.append(stored)
         manifest['outputs'].append({'file': item['snapshot'], 'sha256': hashlib.sha256(data).hexdigest(),
                                     'role': 'snapshot', 'input': index, 'fingerprint': item['fingerprint'],
-                                    'project_file': upload(p, data, item['snapshot'])})
-    run = {'manifest': manifest, 'recipe': recipe, 'recipe_name': os.path.basename(__file__), 'log': '\n'.join(LOG)}
-    if p['run'] is None:
-        record, intent = {'project': p['project'], 'name': name, 'run': run}, 'create'
-    else:
-        record, intent = {'id': p['run'], 'run': run}, 'update'
-    body = {'model': 'ModelRun', 'intent': intent, 'records': [record]}
-    _answer, checked = write({**body, 'dry_run': True})
+                                    'project_file': stored})
+    body = body_of(manifest)
+    checked = server_dry_run(body)
+    if stop_at_warnings(summary, checked, options, uploaded):
+        return
     answer, row = write({**body, 'dry_run': False}, key=str(uuid.uuid4()))
     filed = {**summary, 'filed': True, 'run': row['id'], 'write_id': answer.get('write_id'), 'status': row['status'],
-             'warnings': [w['code'] for w in (checked.get('warnings') or []) + (row.get('warnings') or [])]}
+             'warnings': [w['code'] for w in checked['warnings']] + [w['code'] for w in row.get('warnings') or []]}
     sys.stdout.write(json.dumps(filed, indent=2) + '\n')
 
 

@@ -775,6 +775,12 @@
       "remedy": "Simplify (decimate) the mesh on your side, or split it into several layers, then upload and attach the smaller file. Tell the user the detail was reduced.",
       "retry": "no"
     },
+    "met_test_exists": {
+      "http": 409,
+      "meaning": "(per row) The project already has a met test with this external_id and other values; a create never changes a stored test. Nothing was written for this row.",
+      "remedy": "Read it (GET /api/v2/met-tests/?project=<id>&external_id=<id>); to change it, send the record with \"intent\": \"upsert\" after the user agrees.",
+      "retry": "no"
+    },
     "method_not_allowed": {
       "http": 405,
       "meaning": "The HTTP method is not supported on this endpoint.",
@@ -1623,6 +1629,41 @@
       "remedy": "Tell the user. If x is the lab's detection limit for this method, write it on the method (model \"Method\", intent \"upsert\") before the results \u2014 a method is shared by the whole company, so a key that does not reach every project of it is refused out_of_scope, and then the user sets it on the web; otherwise say the reported limit is not stored.",
       "retry": "no"
     },
+    "dsr_core_size_differs": {
+      "meaning": "(per-row warning) The shift's core size differs from the hole's diamond segment at the same depths: both are stored as sent (either may be the right one).",
+      "remedy": "Tell the user; correct whichever record is wrong (the shift report or the hole segment).",
+      "retry": "no"
+    },
+    "dsr_depths_unusual": {
+      "meaning": "(per-row warning) The end depth is above the start depth, or the length drilled differs from end minus start: stored exactly as sent.",
+      "remedy": "Check the row with the user if it is not a ream or re-drill shift.",
+      "retry": "no"
+    },
+    "dsr_derived_id_repeats": {
+      "meaning": "(per-row warning) The row has no external_id and the same date, shift, contractor, rig and hole as an earlier row: it is told apart only by its order, so sending the rows again in another order matches them differently.",
+      "remedy": "Give each shift its own \"external_id\" when the source has one.",
+      "retry": "no"
+    },
+    "dsr_hole_not_linked": {
+      "meaning": "(per-row warning) The shift report names a hole that is not a drill hole of the project (or a name several holes share): the name is stored as sent and not linked. No hole is created.",
+      "remedy": "Nothing to fix if the hole is not in geoDB yet. If it is a spelling of a hole the project has, send that name.",
+      "retry": "no"
+    },
+    "dsr_list_entry_added": {
+      "meaning": "(per-row warning) The row names a rig, contractor, activity type or consumable the company or project does not have, so the write adds it (the dry run says it will). Undo of the write removes it unless something uses it by then.",
+      "remedy": "Tell the user what will be added, before the write. If it is a spelling of one they already have, send that name instead.",
+      "retry": "no"
+    },
+    "dsr_shift_assumed": {
+      "meaning": "(per-row warning) The row has no shift; it is stored as the day shift.",
+      "remedy": "Send \"shift\": \"night\" for a night shift.",
+      "retry": "no"
+    },
+    "dsr_value_kept_as_extra": {
+      "meaning": "(per-row warning) A value could not go where it was sent (an activity or consumable the person may not add to the lists, or a quantity that is not a number): it is kept on the report (extra data, or an \"Other\" activity line naming it), never dropped.",
+      "remedy": "Tell the user. Someone who manages the drilling settings can add the activity type or consumable, then the rows can be sent again.",
+      "retry": "no"
+    },
     "duplicate_parent_other_hole": {
       "meaning": "(per-row warning) The field duplicate was saved, but its parent sample is in a different hole from the hole the duplicate sits in (its inserted-after sample, its own hole, or the samples numbered next to it). Both holes are named. Usually a parent number typed from the wrong tag book.",
       "remedy": "Tell the user both holes and which side the warning says looks wrong (when the samples numbered next to the duplicate sit in the parent's hole, it is the duplicate's own hole); fix only what they confirm. A pair that really spans two holes needs nothing.",
@@ -1696,6 +1737,21 @@
     "mesh_without_run": {
       "meaning": "(per-row warning) The layer draws a file with no run filed for it: no manifest and no recipe, so nobody can see how it was made or make it again on newer data. The layer was made as sent. On an update that replaced the file, the run of the previous file was taken off the layer (its two files stay project files).",
       "remedy": "File the run: send an update of the layer with `run` (the manifest and the recipe that made this file; guide topic 3d-meshes, \"Filing the run\"). If the mesh was not made by a script you can file, tell the user it carries no record of how it was made.",
+      "retry": "no"
+    },
+    "met_lab_not_in_list": {
+      "meaning": "(row warning) The met test's laboratory is not in the company's laboratory list; its name is kept as text on the test.",
+      "remedy": "Nothing to do unless the user wants the lab in the list (add it on the web).",
+      "retry": "no"
+    },
+    "met_recovery_over_100": {
+      "meaning": "(row warning) A met test result states a recovery above 100%; it was kept as sent.",
+      "remedy": "Check the head grade and the reconciliation with the user.",
+      "retry": "no"
+    },
+    "met_route_added": {
+      "meaning": "(row warning) A process route the company had not got was added to its list (the write named it and acknowledged \"add_process_route\").",
+      "remedy": "Tell the user the route was added; Undo of the write removes it.",
       "retry": "no"
     },
     "method_detection_limit_missing": {
@@ -1776,6 +1832,11 @@
     "sample_not_submitted": {
       "meaning": "(per-row warning) The row names a lab submittal, but the sample was not put into it: it is planned, not collected; it already has lab results (it is left as it is); or it already exists and the intent was create (a create never changes a stored sample). The detail says which. The rest of the row landed as sent.",
       "remedy": "Tell the user. A planned sample is marked collected first (on the web or the field app); an existing sample is sent with \"intent\": \"upsert\"; a sample with results stays where it is unless the user moves it on the web.",
+      "retry": "no"
+    },
+    "segment_size_differs": {
+      "meaning": "(per-row warning) The hole segment's core size differs from the core size of shift reports that drilled the same depths of the hole: the segment is stored as sent. The detail names the shifts.",
+      "remedy": "Tell the user; correct whichever record is wrong.",
       "retry": "no"
     },
     "set_exists_derived_from_ignored": {

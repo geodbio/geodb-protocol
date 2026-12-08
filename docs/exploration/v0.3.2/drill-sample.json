@@ -101,9 +101,10 @@
         "no_trace",
         "no_local_grid",
         "not_requested",
-        "failed"
+        "failed",
+        "elevation_from_terrain"
       ],
-      "description": "Why the positions are what they are: `ok` — both ends desurveyed; `no_trace` — the hole has no computed trace, or its trace does not reach this depth (the end it reaches is still sent; the WGS84 twins need both ends); `no_local_grid` — the project has no local grid, so nothing can be placed; `not_requested` — the read asked `include_xyz=false`; `failed` — the collar could not be placed on the grid (no collar position, or a transform error)."
+      "description": "Why the positions are what they are: `ok` — both ends desurveyed; `no_trace` — the hole has no computed trace, or its trace does not reach this depth (the end it reaches is still sent; the WGS84 twins need both ends); `elevation_from_terrain` — both ends desurveyed, but the hole stores no collar elevation, so its trace starts at the terrain height under the collar, read now and never stored (not a surveyed height); `no_local_grid` — the project has no local grid, so nothing can be placed; `not_requested` — the read asked `include_xyz=false`; `failed` — the collar could not be placed on the grid (no collar position, or a transform error)."
     },
     "images": {
       "type": "array",

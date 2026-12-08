@@ -36,6 +36,17 @@ input from the API pulls it makes, the key from the environment.
     export GEODB_SESSION_KEY=...        # or GEODB_TOKEN for a key of your own
     uv run potential_field.py parameters.json
 
+Nothing is written to geoDB before the user says yes. A run first builds
+and checks, keeps what it would file in the working folder, and sends the
+server's DRY RUN of each write: it prints what would be written, every
+warning and every failed check, and stops. Show the user; after their yes,
+run it again with ``--confirm <the token it printed>``: it rebuilds,
+refuses if the output or its target differs from the one shown (the data
+or the settings changed), uploads, dry runs the last write and files it. If that last dry
+run warns, it stops again; after the user accepts, add ``--accept-warnings
+<the codes they accepted>`` (the uploaded files are re-used, never sent twice). ``"dry_run": true`` in
+the parameters builds and checks with nothing sent at all.
+
 ``uv run`` builds the pinned environment from the header above. Offline, with
 no key (an audit package):
 
@@ -75,7 +86,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-RECIPE_VERSION = '1.0'
+RECIPE_VERSION = '1.1'
 
 DEFAULTS = {
     'project': None,            # the project id (required)
@@ -278,19 +289,110 @@ def write_glb(vertices, faces, color):
     return b'glTF' + struct.pack('<II', 2, 12 + len(body)) + body
 
 
-def upload(p, glb, file_name, category='3D'):
-    """A file as a project file: upload_start, PUT the blocks, upload_commit."""
-    _answer, started = write({'model': 'ProjectFile', 'intent': 'upload_start', 'dry_run': False, 'records': [
-        {'project': p['project'], 'file_name': file_name, 'size': len(glb), 'category': category,
-         'name': file_name.rsplit('.', 1)[0]}]})
+# --------------------------------------------------------------------------- #
+# Filing: the server's dry run first; the write only after the user's yes     #
+# --------------------------------------------------------------------------- #
+#: The files an online run uploaded, by project and content hash: a run that
+#: stopped at a warning re-uses them when it is run again (never uploads twice).
+UPLOADED = 'uploaded.json'
+
+
+def server_dry_run(body):
+    """The server's dry run of one write (nothing is written): what it would
+    do and every warning. A refusal stops the run (``write``)."""
+    answer, row = write({**body, 'dry_run': True})
+    out = {'model': body['model'], 'intent': body['intent'], 'status': row.get('status'),
+           'warnings': [{'code': w.get('code'), 'detail': w.get('detail') or w.get('message')}
+                        for w in (answer.get('warnings') or []) + (row.get('warnings') or [])]}
+    if row.get('result') is not None:
+        out['result'] = row['result']
+    if answer.get('before_writing'):
+        out['before_writing'] = answer['before_writing']
+    return out
+
+
+def upload_body(p, data, file_name, category):
+    """The ``upload_start`` write of one file (sent as a dry run first)."""
+    return {'model': 'ProjectFile', 'intent': 'upload_start', 'records': [
+        {'project': p['project'], 'file_name': file_name, 'size': len(data), 'category': category,
+         'name': file_name.rsplit('.', 1)[0]}]}
+
+
+def _uploaded():
+    try:
+        with open(UPLOADED, encoding='utf-8') as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def upload(p, data, file_name, category):
+    """A file as a project file: upload_start, PUT the blocks, upload_commit.
+    Called only after the user's yes. A file this folder already uploaded to
+    the project (the same bytes) is not sent again: its id is re-used."""
+    key = f'{p["project"]}:{hashlib.sha256(data).hexdigest()}'
+    done = _uploaded()
+    if key in done:
+        say(f'{file_name}: already uploaded as project file {done[key]}, re-used')
+        return done[key]
+    _answer, started = write({**upload_body(p, data, file_name, category), 'dry_run': False})
     plan = started['result']
     for block in plan['blocks']:
         url = block.get('url') or plan['put']['url_template'].replace('{block_id}', urllib.parse.quote(block['id']))
         # Only the storage host is contacted here; no key goes with a block.
-        call('PUT', url, raw=glb[block['offset']:block['offset'] + block['length']],
+        call('PUT', url, raw=data[block['offset']:block['offset'] + block['length']],
              headers={'Content-Type': 'application/octet-stream'})
     _answer, committed = write(plan['commit'] | {'dry_run': False}, key=str(uuid.uuid4()))
-    return committed['result']['id']
+    done[key] = committed['result']['id']
+    with open(UPLOADED, 'w', encoding='utf-8') as handle:
+        json.dump(done, handle, indent=2)
+    return done[key]
+
+
+def wait_for_yes(summary, would_write, answers, checks, token):
+    """Stop before any write: print what would be written, the server's dry
+    run of it and every failed check. Nothing is written until the user says
+    yes and the recipe runs again with ``--confirm <token>``."""
+    sys.stdout.write(json.dumps({
+        **summary, 'filed': False, 'waiting_for_yes': True, 'would_write': would_write, 'dry_runs': answers,
+        'failed_checks': [c['name'] for c in checks if not c['pass']],
+        'next': (f'Show the user what would be written, the dry runs\' warnings and any failed check. Only after '
+                 f'their yes, run again with --confirm {token}. Nothing was written.')}, indent=2) + '\n')
+
+
+def confirm_token(output_sha256, p):
+    """What ``--confirm`` names: this output AND where it is filed (project,
+    the layer or run it replaces, its name), so a yes never carries over to
+    other bytes or another target."""
+    target = {key: p.get(key) for key in ('project', 'layer', 'run', 'name', 'made_by')}
+    text = json.dumps({'output': output_sha256, 'target': target}, sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:32]
+
+
+def confirmed(options, token):
+    """The run may write: ``--confirm`` names this very output and target
+    (the data or the settings did not change since the user saw it)."""
+    if options['confirm'] != token:
+        raise SystemExit(f'--confirm {options["confirm"]} is not this run ({token}): the data, the parameters or '
+                         f'the target changed since the user saw the dry run. Show them the new one. Nothing was '
+                         f'written.')
+
+
+def stop_at_warnings(summary, answer, options, uploaded):
+    """After the uploads, the last dry run (the one that needs the uploaded
+    files) carries a warning the user has not accepted: stop and say so.
+    ``--accept-warnings`` names the codes the user accepted after seeing
+    them; any other code stops the run. True = stopped."""
+    unaccepted = sorted({w['code'] for w in answer['warnings']} - options['accept_warnings'])
+    if not unaccepted:
+        return False
+    sys.stdout.write(json.dumps({
+        **summary, 'filed': False, 'waiting_for_yes': True, 'dry_runs': [answer], 'uploaded': uploaded,
+        'next': (f'The dry run returned warnings: show them to the user. Only after their yes, run again with '
+                 f'--confirm {options["confirm"]} --accept-warnings {",".join(unaccepted)} (the uploaded files '
+                 f'are re-used). Nothing else was written.')},
+        indent=2) + '\n')
+    return True
 
 
 def pinned():
@@ -339,17 +441,24 @@ def say(line):
 
 
 def arguments(argv):
-    """``parameters.json [--inputs FOLDER] [--check-against manifest.json]``."""
-    args, options = [], {'inputs': None, 'check_against': None}
+    """``parameters.json [--inputs FOLDER] [--check-against manifest.json] [--confirm TOKEN
+    [--accept-warnings CODE,...]]``."""
+    args, options = [], {'inputs': None, 'check_against': None, 'confirm': None, 'accept_warnings': set()}
     rest = list(argv[1:])
     while rest:
         word = rest.pop(0)
-        if word in ('--inputs', '--check-against'):
+        if word in ('--inputs', '--check-against', '--confirm'):
             if not rest:
-                raise SystemExit(f'{word} needs a path.')
+                raise SystemExit(f'{word} needs a value.')
             options[word[2:].replace('-', '_')] = rest.pop(0)
+        elif word == '--accept-warnings':
+            if not rest:
+                raise SystemExit('--accept-warnings needs the warning codes the user accepted, comma-separated.')
+            options['accept_warnings'] = {code.strip() for code in rest.pop(0).split(',') if code.strip()}
         else:
             args.append(word)
+    if options['inputs'] and (options['confirm'] or options['accept_warnings']):
+        raise SystemExit('An offline re-run (--inputs) files nothing; --confirm is for an online run.')
     return args, options
 
 
@@ -772,26 +881,45 @@ def main(argv):
     with open(os.path.join(snapshot, SNAPSHOT_INDEX), 'w', encoding='utf-8') as handle:
         json.dump(inputs, handle, indent=2)
     manifest['inputs'] = [{k: v for k, v in item.items() if k != 'snapshot'} for item in inputs]
+    # What would be filed, kept here for the user to look at before any yes.
+    with open(file_name, 'wb') as handle:
+        handle.write(glb)
+    with open('manifest.json', 'w', encoding='utf-8') as handle:
+        json.dump(manifest, handle, indent=2)
+    with open('run_log.txt', 'w', encoding='utf-8') as handle:
+        handle.write('\n'.join(LOG) + '\n')
     if p['dry_run']:
-        with open(file_name, 'wb') as handle:
-            handle.write(glb)
-        with open('manifest.json', 'w', encoding='utf-8') as handle:
-            json.dump(manifest, handle, indent=2)
-        with open('run_log.txt', 'w', encoding='utf-8') as handle:
-            handle.write('\n'.join(LOG) + '\n')
         sys.stdout.write(json.dumps({**summary, 'filed': False,
                                      'wrote': [file_name, 'manifest.json', 'run_log.txt', snapshot]}, indent=2) + '\n')
         return
 
-    project_file = upload(p, glb, file_name)
+    # Filing. The server's dry run first; nothing is written before the user's yes (--confirm).
+    snapshots = []
     for index, item in enumerate(inputs):
         with open(os.path.join(snapshot, item['snapshot']), 'rb') as handle:
-            data = handle.read()
-        manifest['outputs'].append({'file': item['snapshot'], 'sha256': hashlib.sha256(data).hexdigest(),
-                                    'role': 'snapshot', 'input': index, 'fingerprint': item['fingerprint'],
-                                    'project_file': upload(p, data, item['snapshot'], category='OT')})
+            snapshots.append((index, item, handle.read()))
     method = (f'Potential-field kriging (gstlearn) of the logged top and base of {p["unit"]} and '
               f'{len(grad_keep)} measured planes; the solid between the two iso-values.')
+    if not options['confirm']:
+        answers = [server_dry_run(upload_body(p, glb, file_name, '3D'))]
+        answers += [server_dry_run(upload_body(p, data, item['snapshot'], 'OT')) for _i, item, data in snapshots]
+        would_write = ([f'project file {file_name} ({len(glb):,} bytes)']
+                       + [f'project file {item["snapshot"]} ({len(data):,} bytes, the input snapshot of pull {i})'
+                          for i, item, data in snapshots]
+                       + [(f'a new mesh layer "{name}"' if p['layer'] is None else f'version of mesh layer {p["layer"]}')
+                          + ' with its run (manifest, recipe, log); its own dry run follows the uploads and stops '
+                            'the run if it warns'])
+        wait_for_yes(summary, would_write, answers, checks, confirm_token(mesh_sha256, p))
+        return
+    confirmed(options, confirm_token(mesh_sha256, p))
+    project_file = upload(p, glb, file_name, '3D')
+    uploaded = [project_file]
+    for index, item, data in snapshots:
+        stored = upload(p, data, item['snapshot'], 'OT')
+        uploaded.append(stored)
+        manifest['outputs'].append({'file': item['snapshot'], 'sha256': hashlib.sha256(data).hexdigest(),
+                                    'role': 'snapshot', 'input': index, 'fingerprint': item['fingerprint'],
+                                    'project_file': stored})
     run = {'manifest': manifest, 'recipe': recipe, 'recipe_name': os.path.basename(__file__), 'log': '\n'.join(LOG)}
     if p['layer'] is None:
         record, intent = {'project': p['project'], 'project_file': project_file, 'name': name, 'method': method,
@@ -799,11 +927,13 @@ def main(argv):
     else:
         record, intent = {'id': p['layer'], 'project_file': project_file, 'method': method, 'run': run}, 'update'
     body = {'model': 'MeshLayer', 'intent': intent, 'records': [record]}
-    _answer, checked = write({**body, 'dry_run': True})
+    checked = server_dry_run(body)
+    if stop_at_warnings(summary, checked, options, uploaded):
+        return
     answer, row = write({**body, 'dry_run': False}, key=str(uuid.uuid4()))
     filed = {**summary, 'filed': True, 'layer': row['id'], 'project_file': project_file,
              'write_id': answer.get('write_id'), 'status': row['status'], 'url': row['result']['url'],
-             'warnings': [w['code'] for w in (checked.get('warnings') or []) + (row.get('warnings') or [])]}
+             'warnings': [w['code'] for w in checked['warnings']] + [w['code'] for w in row.get('warnings') or []]}
     sys.stdout.write(json.dumps(filed, indent=2) + '\n')
 
 
