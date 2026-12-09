@@ -26520,6 +26520,10 @@ components:
               display_order:
                 type: integer
                 nullable: true
+              choice_details:
+                type: object
+                additionalProperties:
+                  type: object
           readOnly: true
         main_required:
           type: boolean

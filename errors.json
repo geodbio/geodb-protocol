@@ -1643,6 +1643,11 @@
       "remedy": "Check the date with the user (a typo in the year, or a planned date in a field meant for an actual one) and correct it with an update.",
       "retry": "no"
     },
+    "depth_column_on_drill_table": {
+      "meaning": "(per-row warning) A custom column added to a built-in drill interval table looks like a depth (a name or label such as from_ft, to_m, depth_from, \"From (ft)\"). The column was made as sent. The table's own From / To already show in the project's display unit; a second depth column is never drawn, checked for overlaps or converted. `detail` names the column.",
+      "remedy": "Tell the user. Load depths into the table's own From / To (when a template has both feet and metre depths, map one of them there and leave the other out), and remove the column unless it holds something other than a depth.",
+      "retry": "no"
+    },
     "depth_units_implausible": {
       "meaning": "(batch warning) Depths run past the hole's total depth \u2014 the mislabeled-units signature (feet under a metres header). The rows landed.",
       "remedy": "Check the depth units with the user; if they were wrong, correct the rows (intent \"upsert\").",
