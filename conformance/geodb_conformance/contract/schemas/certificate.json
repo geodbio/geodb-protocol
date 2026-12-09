@@ -220,7 +220,7 @@
         "object",
         "null"
       ],
-      "description": "Present only on an `in_trash` row: how to bring it back. `audit_batch_id` is the removal that put it in the Trash (null when it was removed without a batch record: then `note` says to use the web Trash); `batch_records` counts, by record type, everything that one removal took (this record included) and `other_records_in_batch` how many besides it; `restore` is the records request that restores that removal, as a dry run. A restore brings back the WHOLE removal: show the user the dry run's `restoring` (every record it brings back) before sending it with `dry_run: false`.",
+      "description": "Present only on an `in_trash` row: how to bring it back. `audit_batch_id` is the removal that put it in the Trash (null when it was removed without a batch record: then `note` says to use the web Trash); `batch_records` counts, by record type, everything that one removal took (this record included) and `other_records_in_batch` how many besides it; `restore` is the records request that restores that removal, as a dry run. A restore brings back the WHOLE removal: show the user the dry run's `restoring` (every record it brings back) before sending it with `dry_run: false`. `restore_record` is the request that restores this record alone (its `records` names it), as a dry run.",
       "properties": {
         "audit_batch_id": {
           "type": [
@@ -246,6 +246,12 @@
           "type": "integer"
         },
         "restore": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "restore_record": {
           "type": [
             "object",
             "null"

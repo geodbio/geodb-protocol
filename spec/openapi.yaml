@@ -289,6 +289,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -355,6 +369,20 @@ paths:
           type: integer
         description: A unique integer value identifying this Alteration.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -9216,6 +9244,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Drill Intervals
       security:
@@ -9283,6 +9325,20 @@ paths:
         description: A unique integer value identifying this Drill Structure Feature
           Type.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Drill Intervals
       security:
@@ -11606,6 +11662,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -11672,6 +11742,20 @@ paths:
           type: integer
         description: A unique integer value identifying this Formation.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -13719,6 +13803,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -13786,6 +13884,20 @@ paths:
           type: integer
         description: A unique integer value identifying this Lithology.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -14579,6 +14691,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -14645,6 +14771,20 @@ paths:
           type: integer
         description: A unique integer value identifying this Mineral Assemblage.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -14763,6 +14903,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -14829,6 +14983,20 @@ paths:
           type: integer
         description: A unique integer value identifying this Mineral.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -21720,6 +21888,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -21786,6 +21968,20 @@ paths:
           type: integer
         description: A unique integer value identifying this Mineral.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -22430,6 +22626,20 @@ paths:
           of one project — `company=<id>` names it (a credential that reads one company
           needs none; several companies and none named is `company_required`). Never
           across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -22496,6 +22706,20 @@ paths:
           type: integer
         description: A unique integer value identifying this vein type.
         required: true
+      - in: query
+        name: include_trashed
+        schema:
+          type: boolean
+        description: 'Records in the Trash (removed, restorable). `true`: the list
+          also returns them, each marked `in_trash: true` (live rows carry no such
+          key) with a `trash` object naming the removal that put it there (`audit_batch_id`),
+          what that removal took, and the records `restore` request that brings it
+          back, so you can tell the user what the server holds — a name taken by a
+          trashed record is restored (after the user agrees), never re-created beside
+          it. With the Trash in the answer the list''s `deleted_ids` is empty: the
+          trashed records are the `in_trash` rows, not deletions to apply. Only a
+          key acting as a person (the user''s own connection) may send it; a vendor
+          or data-room key is refused `trash_needs_person_key`.'
       tags:
       - Surface Geology
       security:
@@ -24058,6 +24282,49 @@ components:
         description:
           type: string
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -24104,6 +24371,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -25457,7 +25767,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -25474,6 +25786,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -27795,7 +28110,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -27812,6 +28129,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -28894,7 +29214,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -28911,6 +29233,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -30429,6 +30754,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -32340,6 +32708,49 @@ components:
         description:
           type: string
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -32377,6 +32788,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -32878,7 +33332,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -32895,6 +33351,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -33451,6 +33910,49 @@ components:
           nullable: true
           description: FGDC geologic-map pattern id. Overrides the global lookup-by-name
             in fgdc_lithology_map.py.
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -33502,6 +34004,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -33778,7 +34323,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -33795,6 +34342,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -33897,6 +34447,49 @@ components:
           type: string
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -33944,6 +34537,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -34013,6 +34649,49 @@ components:
         description:
           type: string
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -34054,6 +34733,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -41512,7 +42234,9 @@ components:
             additionalProperties: {}
           description: 'Up to 1000 records, each `{field: value}` as describe lists
             them (read-only keys a read returns are ignored). An optional `external_id`
-            per record makes re-sending it a no-op. Coordinates carry their own `epsg`.'
+            per record makes re-sending it a no-op. Coordinates carry their own `epsg`.
+            For `restore`: `{"model", "id"}` of records in the Trash (with no `write_id`
+            / `audit_batch_id`, each comes back alone out of its own removal).'
           maxItems: 1000
         project:
           description: The project id (or name) when the key reaches several.
@@ -41545,7 +42269,7 @@ components:
         audit_batch_id:
           type: string
           format: uuid
-          description: 'restore: a batch in the Trash.'
+          description: 'restore: a batch in the Trash (or name the records instead).'
         write_id:
           type: string
           format: uuid
@@ -42711,7 +43435,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -42728,6 +43454,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -43463,7 +44192,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -43480,6 +44211,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -43559,7 +44293,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -43576,6 +44312,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -43642,6 +44381,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -44021,6 +44803,49 @@ components:
         description:
           type: string
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -44082,6 +44907,49 @@ components:
           format: date
           readOnly: true
           nullable: true
+        in_trash:
+          type: boolean
+          readOnly: true
+          description: Present (true) only on a record in the Trash, returned because
+            the read sent `include_trashed=true`. Restore it (its `trash.restore`
+            request) rather than creating its twin.
+        trash:
+          type: object
+          readOnly: true
+          nullable: true
+          description: 'Present only on an `in_trash` row: how to bring it back. `audit_batch_id`
+            is the removal that put it in the Trash (null when it was removed without
+            a batch record: then `note` says to use the web Trash); `batch_records`
+            counts, by record type, everything that one removal took (this record
+            included) and `other_records_in_batch` how many besides it; `restore`
+            is the records request that restores that removal, as a dry run. A restore
+            brings back the WHOLE removal: show the user the dry run''s `restoring`
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
+          properties:
+            audit_batch_id:
+              type: string
+              format: uuid
+              nullable: true
+            removed_at:
+              type: string
+              format: date-time
+              nullable: true
+            batch_records:
+              type: object
+              additionalProperties:
+                type: integer
+            other_records_in_batch:
+              type: integer
+            restore:
+              type: object
+              nullable: true
+            restore_record:
+              type: object
+              nullable: true
+            note:
+              type: string
         project_id:
           type: integer
           readOnly: true
@@ -44445,7 +45313,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -44462,6 +45332,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -44543,7 +45416,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -44560,6 +45435,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
@@ -45098,7 +45976,9 @@ components:
             included) and `other_records_in_batch` how many besides it; `restore`
             is the records request that restores that removal, as a dry run. A restore
             brings back the WHOLE removal: show the user the dry run''s `restoring`
-            (every record it brings back) before sending it with `dry_run: false`.'
+            (every record it brings back) before sending it with `dry_run: false`.
+            `restore_record` is the request that restores this record alone (its `records`
+            names it), as a dry run.'
           properties:
             audit_batch_id:
               type: string
@@ -45115,6 +45995,9 @@ components:
             other_records_in_batch:
               type: integer
             restore:
+              type: object
+              nullable: true
+            restore_record:
               type: object
               nullable: true
             note:
