@@ -1243,6 +1243,30 @@
       "remedy": "Send the same upload again in a minute (the Retry-After header says when).",
       "retry": "after"
     },
+    "schedule_limit_reached": {
+      "http": 409,
+      "meaning": "(per row) The person already keeps the most scheduled updates allowed (`offending.limit`; their ids in `offending.candidate_ids`).",
+      "remedy": "Ask the user which scheduled update to delete or change instead (GET /api/v2/scheduled-updates/ lists them).",
+      "retry": "no"
+    },
+    "schedule_needs_ai_access": {
+      "http": 403,
+      "meaning": "(per row) The person this key acts for does not have the \"AI access\" permission on the project the scheduled update names, so geoDB's assistant cannot work in it for them.",
+      "remedy": "Ask a project admin or a company manager to give the person \"AI access\" on the project (the member screen), or name another project.",
+      "retry": "no"
+    },
+    "schedule_paused": {
+      "http": 409,
+      "meaning": "(per row) A paused scheduled update cannot be run now. `offending.paused_reason` says why geoDB paused it, when it did.",
+      "remedy": "Ask the user whether to switch it back on (\"enabled\": true in the same update) first.",
+      "retry": "no"
+    },
+    "scheduled_updates_off": {
+      "http": 409,
+      "meaning": "Scheduled updates are not switched on for this geoDB yet. Nothing was written.",
+      "remedy": "Tell the user scheduled updates are not available yet. Do not retry.",
+      "retry": "no"
+    },
     "section_conflict": {
       "http": 409,
       "meaning": "The report section changed since the revision you edited.",
@@ -1687,6 +1711,11 @@
     "file_notice": {
       "meaning": "(batch warning) A note about the created records (for example a column the model fills on its own).",
       "remedy": "Read the detail; tell the user if it matters to them.",
+      "retry": "no"
+    },
+    "file_still_referenced": {
+      "meaning": "(row warning) The retracted file is still referenced by records that stay live (a 3D layer or version drawing it, a vector layer traced from it, a cross section, a claim package's geopackage). They are not changed and read \"source file in Trash\" until the file is restored. The detail counts them.",
+      "remedy": "Tell the user what keeps pointing at the file before the write; restore the write (or Undo it) to bring the file back for them.",
       "retry": "no"
     },
     "fuzzy_sample_match": {
