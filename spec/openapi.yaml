@@ -2445,7 +2445,9 @@ paths:
           {"anchor": {"kind": "tie", "tie_to": {"claim", "corner", "own_corner"}}};
           every other claim hangs off the ONE reference_point: {"x", "y", "epsg"}
           (projected, as written; a grid course walks in it) or {"lat", "lon", "epsg"},
-          plus "citation" (the notice''s words for it). At most 20 claims. GET /api/v2/guide/claim-plotting/
+          plus "citation" (the notice''s words for it). At most 20 claims. More than
+          about two claims do not fit in a URL: POST the same object as {"plot": {...}}
+          in a JSON body (project and document stay in the query string). GET /api/v2/guide/claim-plotting/
           teaches the shape.'
       - in: query
         name: project_id
@@ -2454,6 +2456,14 @@ paths:
         description: The project to read. Defaults to the project this credential
           is pinned to; any other must be one it can read — an id naming no readable
           project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: reconfirm
+        schema:
+          type: boolean
+        description: 'true drops the reference point the user confirmed on this connection
+          and asks them again: the answer arms a new map.url. Send it when the user
+          says their point is wrong, or when the point they confirmed lies far from
+          the one the notice states.'
       tags:
       - Land Holdings
       security:
@@ -2465,6 +2475,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClaimPlotPreview'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+    post:
+      operationId: claim_plot_preview_post
+      description: 'The same preview as GET claim-plots/preview/, for a plot too long
+        for a URL (more than about two claims): `project` and `document` in the query
+        string, `{"plot": {...}, "reconfirm": false}` as the JSON body. A read: it
+        writes nothing and needs no write access.'
+      summary: Preview mining claims read from a lead file, the plot in a JSON body
+        (writes nothing)
+      parameters:
+      - in: query
+        name: document
+        schema:
+          type: integer
+        description: The lead file (a Document of the project) the claims were read
+          from.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Land Holdings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimPlotPreviewBodyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ClaimPlotPreviewBodyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClaimPlotPreviewBodyRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -26011,6 +26110,40 @@ components:
       - status
       - warnings
       additionalProperties: false
+    ClaimPlotPreviewBodyRequest:
+      type: object
+      properties:
+        plot:
+          description: 'The claims as you read them, as ONE JSON object (a string):
+            {"claims": [<traverse>, ...], "reference_point": {...}, "block_name":
+            "..."}. A traverse is {"claim_name", "claim_type": "lode"|"placer", "courses":
+            [{"from", "to", "bearing": <bearing>, "distance": {"value", "unit"}, "precision_class",
+            "narrative_citation": "<the notice''s own words>"}], "stated_acres", "anchor"?}.
+            A bearing is {"kind": "azimuth", "value_deg": <0-360 from north>, "basis":
+            ...} · {"kind": "quadrant", "ns": "N"|"S", "angle_deg": <0-90>, "ew":
+            "E"|"W", "basis": ...} (or {"kind": "quadrant", "text": "S 45° 30'' W",
+            "basis": ...}) · {"kind": "named", "text": "southerly", "basis": ...};
+            "basis": "true" | "magnetic" (the declination is applied) | "grid" (walked
+            in the projected CRS of the reference point: grid bearing, grid distance)
+            | "unstated" (the default). A grid offset ("3005 feet East and 5145 feet
+            South") is ONE course: {"from", "to", "offset": {"ns", "ns_distance",
+            "ew", "ew_distance", "unit", "basis"}, "narrative_citation"}. A claim
+            tied to a sibling''s corner takes {"anchor": {"kind": "tie", "tie_to":
+            {"claim", "corner", "own_corner"}}}; every other claim hangs off the ONE
+            reference_point: {"x", "y", "epsg"} (projected, as written; a grid course
+            walks in it) or {"lat", "lon", "epsg"}, plus "citation" (the notice''s
+            words for it). At most 20 claims. More than about two claims do not fit
+            in a URL: POST the same object as {"plot": {...}} in a JSON body (project
+            and document stay in the query string). GET /api/v2/guide/claim-plotting/
+            teaches the shape.'
+        reconfirm:
+          type: boolean
+          description: 'true drops the reference point the user confirmed on this
+            connection and asks them again: the answer arms a new map.url. Send it
+            when the user says their point is wrong, or when the point they confirmed
+            lies far from the one the notice states.'
+      required:
+      - plot
     ClaimStakeLinkRead:
       type: object
       properties:

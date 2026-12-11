@@ -983,6 +983,12 @@
       "remedy": "Leave it, or ASK THE USER whether the records that use it should go first (retract those, then this one). Never remove other records just to make room.",
       "retry": "no"
     },
+    "reference_point_far": {
+      "http": 409,
+      "meaning": "The point the user confirmed lies far from the proposed reference point (a misplaced click moves every claim with it), and they have not confirmed it again with both points shown.",
+      "remedy": "Preview again: the answer asks the user to confirm the point again on the map, both points shown. Record the preview made after their answer.",
+      "retry": "no"
+    },
     "reference_point_unconfirmed": {
       "http": 409,
       "meaning": "Nothing records until the USER confirms the block's reference point on the project map (the frame is theirs to pick, never the AI's alone).",
