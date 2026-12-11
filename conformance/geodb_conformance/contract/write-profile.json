@@ -1423,6 +1423,11 @@
       "remedy": "Tell the user. If x is the lab's detection limit for this method, write it on the method (model \"Method\", intent \"upsert\") before the results — a method is shared by the whole company, so a key that does not reach every project of it is refused out_of_scope, and then the user sets it on the web; otherwise say the reported limit is not stored.",
       "retry": "no"
     },
+    "document_exists": {
+      "meaning": "This project already holds a live document with the same file name and exactly the same content: nothing new was stored, and the row answers with that document (`id`, `duplicate_of`). An `attach_to` was applied to it.",
+      "remedy": "Nothing to redo: use the existing document. A re-run of the same file is always answered this way. A different version uploads normally; to keep two copies of identical content, give the second one a different file name.",
+      "retry": "no"
+    },
     "dsr_core_size_differs": {
       "meaning": "(per-row warning) The shift's core size differs from the hole's diamond segment at the same depths: both are stored as sent (either may be the right one).",
       "remedy": "Tell the user; correct whichever record is wrong (the shift report or the hole segment).",

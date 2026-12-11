@@ -508,6 +508,52 @@
       ],
       "description": "The full name of the person who last edited this row; \"a project member\" when no name is on file; \"geoDB staff\" for a geoDB staff account; null when no one is on file. Sent only to a person's own connection: null on an organisation key. Never an email. Not sent on `compact=1` rows."
     },
+    "vein_items": {
+      "type": "array",
+      "description": "The vein sets on this row, in set order (empty: none logged): each set is a vein type, how many veins of it cross the interval and their width in mm, with its computed share of the interval (count x width_mm / (10 x interval length in m), apparent, not capped). To change them, write the row's `vein_sets` cell. Not sent on `compact=1` rows.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "vein_type_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vein_type_name": {
+            "type": "string"
+          },
+          "vein_type_code": {
+            "type": "string"
+          },
+          "vein_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "width_mm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "vein_percent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "vein_sets_summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The vein sets in one line, in set order: type code (its name when it has no code), count / width mm, `-` for a value not logged; empty with no sets. Not sent on `compact=1` rows."
+    },
     "data_warnings": {
       "type": "array",
       "items": {

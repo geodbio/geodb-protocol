@@ -2432,9 +2432,11 @@ paths:
           {"claims": [<traverse>, ...], "reference_point": {...}, "block_name": "..."}.
           A traverse is {"claim_name", "claim_type": "lode"|"placer", "courses": [{"from",
           "to", "bearing": <bearing>, "distance": {"value", "unit"}, "precision_class",
-          "narrative_citation": "<the notice''s own words>"}], "stated_acres", "anchor"?}.
-          A bearing is {"kind": "azimuth", "value_deg": <0-360 from north>, "basis":
-          ...} · {"kind": "quadrant", "ns": "N"|"S", "angle_deg": <0-90>, "ew": "E"|"W",
+          "narrative_citation": "<the notice''s own words>"}], "stated_acres", "anchor"?,
+          "serial"?: the claim''s BLM serial when the notice or BLM''s record states
+          it (e.g. NV101234567), "lead_file"?: its BLM lead file number}. A bearing
+          is {"kind": "azimuth", "value_deg": <0-360 from north>, "basis": ...} ·
+          {"kind": "quadrant", "ns": "N"|"S", "angle_deg": <0-90>, "ew": "E"|"W",
           "basis": ...} (or {"kind": "quadrant", "text": "S 45° 30'' W", "basis":
           ...}) · {"kind": "named", "text": "southerly", "basis": ...}; "basis": "true"
           | "magnetic" (the declination is applied) | "grid" (walked in the projected
@@ -2524,8 +2526,8 @@ paths:
         for a URL (more than about two claims): `project` and `document` in the query
         string, `{"plot": {...}, "reconfirm": false}` as the JSON body. A read: it
         writes nothing and needs no write access.'
-      summary: Preview mining claims read from a lead file, the plot in a JSON body
-        (writes nothing)
+      summary: Preview mining claims from a lead file, the plot in a JSON body (writes
+        nothing)
       parameters:
       - in: query
         name: document
@@ -26118,24 +26120,26 @@ components:
             {"claims": [<traverse>, ...], "reference_point": {...}, "block_name":
             "..."}. A traverse is {"claim_name", "claim_type": "lode"|"placer", "courses":
             [{"from", "to", "bearing": <bearing>, "distance": {"value", "unit"}, "precision_class",
-            "narrative_citation": "<the notice''s own words>"}], "stated_acres", "anchor"?}.
-            A bearing is {"kind": "azimuth", "value_deg": <0-360 from north>, "basis":
-            ...} · {"kind": "quadrant", "ns": "N"|"S", "angle_deg": <0-90>, "ew":
-            "E"|"W", "basis": ...} (or {"kind": "quadrant", "text": "S 45° 30'' W",
-            "basis": ...}) · {"kind": "named", "text": "southerly", "basis": ...};
-            "basis": "true" | "magnetic" (the declination is applied) | "grid" (walked
-            in the projected CRS of the reference point: grid bearing, grid distance)
-            | "unstated" (the default). A grid offset ("3005 feet East and 5145 feet
-            South") is ONE course: {"from", "to", "offset": {"ns", "ns_distance",
-            "ew", "ew_distance", "unit", "basis"}, "narrative_citation"}. A claim
-            tied to a sibling''s corner takes {"anchor": {"kind": "tie", "tie_to":
-            {"claim", "corner", "own_corner"}}}; every other claim hangs off the ONE
-            reference_point: {"x", "y", "epsg"} (projected, as written; a grid course
-            walks in it) or {"lat", "lon", "epsg"}, plus "citation" (the notice''s
-            words for it). At most 20 claims. More than about two claims do not fit
-            in a URL: POST the same object as {"plot": {...}} in a JSON body (project
-            and document stay in the query string). GET /api/v2/guide/claim-plotting/
-            teaches the shape.'
+            "narrative_citation": "<the notice''s own words>"}], "stated_acres", "anchor"?,
+            "serial"?: the claim''s BLM serial when the notice or BLM''s record states
+            it (e.g. NV101234567), "lead_file"?: its BLM lead file number}. A bearing
+            is {"kind": "azimuth", "value_deg": <0-360 from north>, "basis": ...}
+            · {"kind": "quadrant", "ns": "N"|"S", "angle_deg": <0-90>, "ew": "E"|"W",
+            "basis": ...} (or {"kind": "quadrant", "text": "S 45° 30'' W", "basis":
+            ...}) · {"kind": "named", "text": "southerly", "basis": ...}; "basis":
+            "true" | "magnetic" (the declination is applied) | "grid" (walked in the
+            projected CRS of the reference point: grid bearing, grid distance) | "unstated"
+            (the default). A grid offset ("3005 feet East and 5145 feet South") is
+            ONE course: {"from", "to", "offset": {"ns", "ns_distance", "ew", "ew_distance",
+            "unit", "basis"}, "narrative_citation"}. A claim tied to a sibling''s
+            corner takes {"anchor": {"kind": "tie", "tie_to": {"claim", "corner",
+            "own_corner"}}}; every other claim hangs off the ONE reference_point:
+            {"x", "y", "epsg"} (projected, as written; a grid course walks in it)
+            or {"lat", "lon", "epsg"}, plus "citation" (the notice''s words for it).
+            At most 20 claims. More than about two claims do not fit in a URL: POST
+            the same object as {"plot": {...}} in a JSON body (project and document
+            stay in the query string). GET /api/v2/guide/claim-plotting/ teaches the
+            shape.'
         reconfirm:
           type: boolean
           description: 'true drops the reference point the user confirmed on this
@@ -31795,6 +31799,40 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        vein_items:
+          type: array
+          readOnly: true
+          description: 'The vein sets on this row, in set order (empty: none logged):
+            each set is a vein type, how many veins of it cross the interval and their
+            width in mm, with its computed share of the interval (count x width_mm
+            / (10 x interval length in m), apparent, not capped). To change them,
+            write the row''s `vein_sets` cell. Not sent on `compact=1` rows.'
+          items:
+            type: object
+            properties:
+              vein_type_id:
+                type: integer
+                nullable: true
+              vein_type_name:
+                type: string
+              vein_type_code:
+                type: string
+              vein_count:
+                type: integer
+                nullable: true
+              width_mm:
+                type: number
+                nullable: true
+              vein_percent:
+                type: number
+                nullable: true
+        vein_sets_summary:
+          type: string
+          readOnly: true
+          description: 'The vein sets in one line, in set order: type code (its name
+            when it has no code), count / width mm, `-` for a value not logged; empty
+            with no sets. Not sent on `compact=1` rows.'
+          nullable: true
         data_warnings:
           type: array
           readOnly: true

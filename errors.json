@@ -1390,7 +1390,7 @@
     "throttled": {
       "http": 429,
       "meaning": "The grant's request rate was exceeded.",
-      "remedy": "Wait for the interval given in the Retry-After header, then resend. Prefer ?modified_since= incremental pulls over repeated full pulls.",
+      "remedy": "The work is paused, not failed: everything already accepted is saved and only this request was not taken. Wait for the interval given in the Retry-After header, then resend this request and carry on with the rest of the batch. Prefer ?modified_since= incremental pulls over repeated full pulls.",
       "retry": "after"
     },
     "tier_not_offered": {
@@ -1662,6 +1662,11 @@
     "detection_limit_not_kept": {
       "meaning": "(per-row warning) A below-detection result (\"<x\", or a negative number) is stored as below detection, but its x is not the method's detection limit (or the method has none), so the reported limit is kept nowhere.",
       "remedy": "Tell the user. If x is the lab's detection limit for this method, write it on the method (model \"Method\", intent \"upsert\") before the results \u2014 a method is shared by the whole company, so a key that does not reach every project of it is refused out_of_scope, and then the user sets it on the web; otherwise say the reported limit is not stored.",
+      "retry": "no"
+    },
+    "document_exists": {
+      "meaning": "This project already holds a live document with the same file name and exactly the same content: nothing new was stored, and the row answers with that document (`id`, `duplicate_of`). An `attach_to` was applied to it.",
+      "remedy": "Nothing to redo: use the existing document. A re-run of the same file is always answered this way. A different version uploads normally; to keep two copies of identical content, give the second one a different file name.",
       "retry": "no"
     },
     "dsr_core_size_differs": {
