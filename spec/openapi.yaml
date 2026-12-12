@@ -5231,6 +5231,16 @@ paths:
           type: string
         description: The same as `set` (kept for clients that name the set by the
           field the rows carry).
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:
@@ -6147,6 +6157,16 @@ paths:
           type: string
         description: The same as `set` (kept for clients that name the set by the
           field the rows carry).
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:
@@ -6528,6 +6548,16 @@ paths:
           type: string
         description: The same as `set` (kept for clients that name the set by the
           field the rows carry).
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:
@@ -7152,6 +7182,16 @@ paths:
           type: string
         description: The same as `set` (kept for clients that name the set by the
           field the rows carry).
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:
@@ -8231,6 +8271,16 @@ paths:
           type: string
         description: The same as `set` (kept for clients that name the set by the
           field the rows carry).
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:
@@ -8581,6 +8631,16 @@ paths:
           type: string
         description: 'Restore nested objects the lean shape names by id, comma-separated:
           assay. For a small one-off read; a table reads the lookup tables once instead.'
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       - in: query
         name: assay_config_id
         schema:
@@ -8976,6 +9036,16 @@ paths:
           type: string
         description: The same as `set` (kept for clients that name the set by the
           field the rows carry).
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:
@@ -9607,6 +9677,16 @@ paths:
           several projects you can read matches each of them). A name that matches
           no readable hole is refused with `invalid_parameter` naming it — never an
           empty list.
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:
@@ -10546,6 +10626,16 @@ paths:
           type: string
         description: The same as `set` (kept for clients that name the set by the
           field the rows carry).
+      - in: query
+        name: fields
+        schema:
+          type: string
+        description: Only these columns, comma-separated, named as this read's rows
+          name them (the keys of a row you already read, e.g. `name,depth_from,depth_to,values`);
+          `id` is always kept. A pull that needs four columns of forty is a smaller,
+          faster page, and a column left out that costs work (the merged assay `values`)
+          is not computed. An unknown name is refused with the names this read has.
+          Only on a read that lists it as selectable; a composited read refuses it.
       tags:
       - Drill Intervals
       security:

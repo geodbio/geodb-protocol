@@ -1390,7 +1390,7 @@
     "throttled": {
       "http": 429,
       "meaning": "The grant's request rate was exceeded.",
-      "remedy": "The work is paused, not failed: everything already accepted is saved and only this request was not taken. Wait for the interval given in the Retry-After header, then resend this request and carry on with the rest of the batch. Prefer ?modified_since= incremental pulls over repeated full pulls.",
+      "remedy": "The work is paused, not failed: everything already accepted is saved and only this request was not taken. Wait for the interval given in the Retry-After header, then resend this request and carry on with the rest of the batch. The body's `limit` names which limit fired (upload count, upload bytes, dry-run count, dry-run bytes, or the key's overall rate) and its `detail` when it frees up. Prefer ?modified_since= incremental pulls over repeated full pulls.",
       "retry": "after"
     },
     "tier_not_offered": {
