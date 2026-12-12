@@ -765,6 +765,22 @@ def disclosure(p, how, n_iso, n_grad, thinned):
                         'not modelled by this recipe (use a structural modeller for those)'],
         'interpolant': how.get('solver', 'gstlearn potential kriging'),
         'range_anisotropy_source': 'the covariance range in the parameters (isotropic)',
+        # The decision log (Phase 6b): the choices this recipe makes as written;
+        # whoever runs it adds its own, with what each changed (the volume
+        # check gives the number for the extent).
+        'decisions': [
+            {'choice': (f'closed the unit {p["clip_to_drilling"]:g} grid units from the data'
+                        if p['clip_to_drilling'] is not None else 'carried the unit on to the model box'),
+             'alternatives': (['carry it on to the model box'] if p['clip_to_drilling'] is not None
+                              else ['close it at a distance from the drilling']),
+             'reason': ('no hole tests the unit beyond that distance' if p['clip_to_drilling'] is not None
+                        else 'the parameters set no distance to close it at'),
+             'effect': 'the enclosed volume in the checks is the volume of this choice'},
+            {'choice': 'one continuous body, its contacts and the measured planes in one isotropic field',
+             'alternatives': ['an anisotropic covariance', 'a structural modeller with faults and folds'],
+             'reason': 'the reference method for a unit with no faults and no repeated limbs',
+             'effect': 'a fault offset or a fold repeat in the data is smoothed through, not honoured'},
+        ],
     }
 
 

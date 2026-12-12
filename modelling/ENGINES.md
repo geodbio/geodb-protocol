@@ -74,6 +74,90 @@ engine.
   and differ away from the holes (on one demo project the extra volume lay 120
   to 180 m from drilling). Clip to the drilled volume or state the distance.
 
+## Faulted models (2026-12-12)
+
+The package `geodb-implicit` (`implicit/` in this folder) and the recipes
+`recipes/faulted_model.py` and `recipes/fold_frame.py`, measured on geoDB's
+SIMULATED Kestrel faulted fold. Six units (KSL, KSS, KLS, KSH, KCG over a
+basement), an open anticline plunging 6 degrees towards 030, and three
+faults: F1 normal 40 m, F2 reverse 25 m abutting F1, and F3 normal 15 m
+whose displacement the project does NOT state. 209 logged contacts, 915
+bedding planes, 10 axial planes, 95 fold-axis lines, 116 fault points. The
+truth is a 20 m grid of the units (`truth/unit_grid_20m_local.csv`,
+generator `kestrel_truth.py`).
+
+- **Machine:** the dev VM, 4 CPUs, shared, with a load average of 13 to 16
+  from other work during every run. The times are what a busy machine gave:
+  a quiet run of the 60k model took 2 min 13 s. Compare rows, and expect
+  your own sandbox to differ.
+- **Packages:** LoopStructural 1.12.0, numpy 2.5.5, scipy 1.18.1,
+  scikit-image 0.26.0. Each configuration ran in its own process.
+
+| configuration (LoopStructural FDI) | unit agreement with truth | logged contacts on the right side | fault-trace misfit, median (90th pct), m | volume error inside the truth box | build time | labelling 20 m grid | peak memory |
+|---|---|---|---|---|---|---|---|
+| faults as stated, F3 a surface only, 30k elements | 0.948 | 205 of 209 (98.1%) | F1 0.86 (2.2), F2 0.48 (2.1), F3 0.68 (1.5) | KSL −1%, KSS +1%, KLS +1%, KSH +2%, KCG −13%, BSM +12% | 314 s | 40 s | 0.48 GB |
+| the same, 60k (the package default here) | 0.950 | 205 of 209 | same | KCG −12%, BSM +10%, others within 2.2% | 452 s | 24 s | 0.61 GB |
+| the same, 120k | 0.949 | 205 of 209 | same | KCG −13%, BSM +11%, others within 2% | 745 s | 23 s | 0.87 GB |
+| F3 given 15 m by the user (its true throw), 60k | 0.944 | 205 of 209 | same | KCG −13%, BSM +10% | 399 s | 36 s | 0.63 GB |
+| no faults (stratigraphy only), 60k | 0.946 | 206 of 209 | none modelled | KCG −13%, BSM +10% | 257 s (88 s in an earlier run) | 0.4 s | 0.57 GB |
+| as-logged bedding only (399 planes; the 516 derived from core angles left out), 60k | 0.950 | 205 of 209 | same | KCG −13%, BSM +11%, others within 2.3% | 404 s | 31 s | 0.61 GB |
+
+What it means:
+
+- **Four units are within 2.3% of their true volume. KCG is 13% short
+  and the basement 11% over** in every configuration. The thickness of KCG
+  is ESTIMATED from 8 whole intercepts at 56 m; it is 70 m in the truth.
+  More elements do not fix a thickness: ask the user for thicknesses when
+  few whole intercepts exist (`thicknesses=`), and say which were
+  estimated (the decision log does).
+- **More elements bought nothing past 30k here**; time and memory grew.
+- **The bedding derived from core angles agreed with the as-logged planes**:
+  leaving it out changed nothing. On a real project, confirm the core-angle
+  convention with the user before relying on derived planes.
+- **The faults are where they were mapped**: within 1 m median of the
+  trace points and logged intercepts.
+- **The agreement sits near 0.95 with or without the faults**: the throws
+  (15 to 40 m) move only the cells near each fault, and most of the
+  disagreement is the KCG thickness. A whole-box score hides a fault; the
+  checks that see one are the right-side share per fault block and the
+  fault-trace misfit.
+- **Giving F3 its true 15 m did not improve the score** (0.944 against
+  0.950 with no offset). A 15 m throw is under the support's resolution.
+  It is still the user's decision to give it, logged as theirs, never ours.
+
+### Folds: the fold frame, and the folded foliation
+
+The fold frame (`folds.build_frame`) is the independent check of the
+model's bedding: its axis lies a median 3.1 degrees from the measured
+fold-axis lines. The bedding's pi-axis lies 0.1 degrees from the measured
+axis (29.6 towards 030 at 6 degrees; truth 030 at 6). Two inputs decide
+whether the frame is right, and both were once wrong here (unit agreement
+0.165):
+
+- **Coordinate 0 takes ONE value point, on the hinge.** Axial-plane
+  measurements lie anywhere on the limbs, up to 490 m from the hinge here.
+  Value 0 at each of them collapses the coordinate: its gradient fell to
+  0.07 and the fitted limbs rotated 23 to 72 degrees (truth ±16). The
+  package finds the hinge from the data: where the bedding turns over
+  across the axial planes (34 of 915 planes on the wrong side; within
+  about 30 m of the true hinge).
+- **The fold-axis lines point UP the plunge.** LoopStructural's default
+  fold sense (`fold_norm=-1`) and its limb rotation both assume it.
+  Down-plunge lines mirror the limbs: 0.084, or 0.388 with
+  `invert_fold_norm=True`.
+
+Built that way, a LoopStructural folded foliation gives these results, side by side:
+
+| model of the units | unit agreement with the faulted truth |
+|---|---|
+| FDI with the faults (the package) | **0.950** |
+| folded foliation over the frame, faults ignored | 0.891 (0.839 against the same fold with no faults, where FDI scores 0.815) |
+| faults first, then the fold frame, then the folded foliation, in one model | **does not build** in LoopStructural 1.12 (below; repro `benchmark/folded_faulted_repro.py`) |
+
+The folded foliation follows the fold better, and it cannot carry the
+faults' throw. So the package builds the units with FDI and the faults,
+and uses the frame as the check (`fold_frame_vs_model`).
+
 ## Version-specific traps
 
 | package | version | trap |
@@ -82,8 +166,18 @@ engine.
 | gstlearn | 1.11.1 | `setDriftIRF(1)` makes `krigingPotential` fail: set no drift |
 | gstlearn | 1.11.1 | `krigingPotential` takes no neighbourhood (unique only) and writes only to a grid (`DbGrid`; select nodes with a selection column) |
 | gstlearn | 1.11.1 | potential kriging needs a gradient-capable covariance (`CovGradientAnalytic` over a cubic one). A cubic covariance is stable; a Gaussian one without a drift swings away from the data and is ill-conditioned at long ranges |
+| LoopStructural | 1.12.0 | a fault with displacement 0 becomes an inactive fault and is never built: it evaluates as NaN everywhere. For a fault whose displacement is not stated, build its surface in its own small model with a nominal displacement (it offsets nothing) and say the fault has no offset (`build.surface_only`) |
+| LoopStructural | 1.12.0 | `add_abutting_fault` with `positive=None` picked the wrong side for one fault, and its whole block evaluated as NaN. Take the side from the younger fault's own points on the older fault's first coordinate (`build.abut`) |
+| LoopStructural | 1.12.0 | the slip direction defaults to down the fault: a reverse fault needs a NEGATIVE displacement. Measured: F1 +40 (normal), F2 −25 (reverse) |
+| LoopStructural | 1.12.0 | `ProcessInputData` contacts: `name` is the unit whose BASE the point is. A contact named for the unit above swaps every unit (0.069 agreement); the basement evaluates as NaN, so treat NaN below the lowest contact as the basement |
+| LoopStructural | 1.12.0 | its interpolation loggers write INFO lines to stdout from import on. Set every `LoopStructural` / `loop_interpolation` logger to ERROR after the import (`build._quiet`) or a recipe's JSON answer is buried |
+| LoopStructural | 1.12.0 | the CG solve depends on the row order: the same data in another order gives a slightly different model. Sort rows canonically (`inputs._canonical`) so an offline re-run reproduces the filed one |
+| LoopStructural | 1.12.0 | a folded foliation silently uses DFI whatever `interpolatortype` says (the warning is at a level most setups hide): FDI, PLI and DFI runs are one model. Passing `fold_axis` as a numpy array crashes `update_build_arguments`; pass a list |
+| LoopStructural | 1.12.0 | faults added before a fold frame and a folded foliation (from_processor faults, then `create_and_add_fold_frame`, then `create_and_add_folded_foliation`) raise numpy `LinAlgError: Singular matrix` in the fold constraints (`sample_fold_geometry` → the frame's coordinate 0 `evaluate_gradient` → `gradient_from_tetrahedron`), with support buffer 0.1 and 0.4, after "Not enough constraints for scalar field" is logged. Not worked around. Re-check on a new release: `uv run benchmark/folded_faulted_repro.py` (offline, on the shipped Kestrel answer; prints REPRODUCED or BUILT) |
+| LoopStructural | 1.12.0 | "dgz opposite to normal constraints" is logged on a correct fold frame too. Ignore it; `dgz_alignment='correct'` does not help |
 
-The reference recipe `recipes/potential_field.py` avoids each of these.
+The reference recipe `recipes/potential_field.py` avoids each gstlearn trap; the package `geodb-implicit` (and so
+`recipes/faulted_model.py`) avoids each LoopStructural one.
 
 ## Domain tags and variograms (reference helpers)
 

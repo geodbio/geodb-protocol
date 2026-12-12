@@ -854,6 +854,21 @@ def disclosure(p, assumed, how):
         'range_anisotropy_source': ({'run': p['variogram_run']} if p['variogram_run'] else
                                     'stated in the parameters' if p['anisotropy'] else
                                     'none: an isotropic radial basis interpolant (no variogram used)'),
+        # The decision log (Phase 6b): the choices this recipe makes as written.
+        # Whoever runs it adds each choice of their own (a domain split, a cap,
+        # an extent rule), with what it changed.
+        'decisions': [
+            {'choice': f'a radial basis interpolant ({p["kernel"]} kernel) on {p["composite_length"]:g} m composites',
+             'alternatives': ['ordinary kriging from a fitted variogram', 'an indicator interpolant at the cutoff'],
+             'reason': 'the method of geoDB\'s own grade-shell solver, so the shell can be compared with it',
+             'effect': ('ranges and anisotropy from the variogram run' if p['variogram_run'] else
+                        'ranges and anisotropy from the parameters' if p['anisotropy'] else
+                        'an isotropic shell: no direction of continuity is followed')},
+            {'choice': 'no capping and no geological domain split',
+             'alternatives': ['cap the top values', 'build one shell per geological domain'],
+             'reason': 'the shell draws a grade threshold; no tonnage or mean grade is reported from it',
+             'effect': 'isolated high values can widen the shell where the drilling is sparse'},
+        ],
     }
 
 
