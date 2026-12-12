@@ -43570,6 +43570,10 @@ components:
           type: string
           readOnly: true
           nullable: true
+        description:
+          type: string
+          readOnly: true
+          nullable: true
         notes:
           type: string
           readOnly: true
@@ -43639,6 +43643,7 @@ components:
             GET /api/v2/grant-context/ names them).
       required:
       - date_created
+      - description
       - elements
       - id
       - last_edited
