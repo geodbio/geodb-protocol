@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geodb-implicit"
+version = "0.1.0"
+description = "Building blocks for faulted, multi-unit implicit geological models from geoDB data, on LoopStructural, with the checks and the filed record geoDB asks for."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [{ name = "geoDB" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = [
+    "geodb-client>=0.3.14",
+    "LoopStructural>=1.12,<1.13",
+    "numpy>=2.0",
+    "pandas>=2.0",
+    "scipy>=1.11",
+    "scikit-image>=0.22",
+    "pyarrow>=14",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://github.com/geodbio/geodb-protocol/tree/main/modelling/implicit"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
