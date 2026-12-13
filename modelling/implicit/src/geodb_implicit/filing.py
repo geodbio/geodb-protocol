@@ -332,9 +332,10 @@ def _upload(gx, project, path, category, state, dry_run=False):
     return result.id, result
 
 
-#: Warnings that are an outcome to report, never a reason to stop: a rebuild of an
-#: existing object on a project that requires approval is kept PROPOSED (not drawn)
-#: until a person approves it (geoDB's governed versions, modelling Phase 8).
+#: Warnings that are an outcome to report, never a reason to stop: on a project that
+#: requires approval, a rebuild of an existing object AND a new object are kept
+#: PROPOSED (not drawn) until a person approves them (geoDB's governed versions,
+#: modelling Phase 8; the reads say the rule as ``governance.require_approval``).
 EXPECTED_WARNINGS = frozenset({"version_proposed"})
 
 

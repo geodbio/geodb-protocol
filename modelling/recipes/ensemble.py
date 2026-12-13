@@ -403,7 +403,8 @@ def main(argv):
                      f'rights can revert to in geoDB 3D): {", ".join(current)}')
     if proposed:
         parts.append(f'PROPOSED, not drawn yet: {", ".join(proposed)}. This project requires a person with edit '
-                     'rights to approve a rebuilt model in geoDB 3D; tell the user it is waiting for them')
+                     'rights to approve a model an AI files (new or rebuilt) in geoDB 3D; tell the user it is waiting for '
+                     'them')
     if stopped:
         parts.append(f'NOT filed: {", ".join(stopped)} (see "stopped": a refusal, or a warning the user has not '
                      'accepted; nothing was guessed)')
