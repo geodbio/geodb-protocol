@@ -587,6 +587,12 @@
       "remedy": "Ask the user which copy is right (read both by id). Then either move the extra copy to the Trash (intent \"retract\" with its \"id\"), or send this row again with the \"id\" of the record it is meant for.",
       "retry": "no"
     },
+    "feature_limit_reached": {
+      "http": 409,
+      "meaning": "(per row) The project already holds the most live structural features it may have; the row was not written.",
+      "remedy": "Ask the user whether some features can go to the Trash, then resend.",
+      "retry": "no"
+    },
     "feedback_rate_limited": {
       "http": 429,
       "meaning": "This key, or the person it acts for, has filed 100 reports in the last 24 hours (the same summary again is never counted: it answers with the id already filed).",
@@ -1107,6 +1113,12 @@
       "http": 409,
       "meaning": "The report section changed since the revision you edited.",
       "remedy": "Re-read the section, merge your change into the current text, and resend with its current revision number.",
+      "retry": "no"
+    },
+    "set_by_person": {
+      "http": 409,
+      "meaning": "(per row) A person set this value (a structural feature's status, or a measurement's tie to a feature); a write through a key does not replace or remove it, never records a feature as observed and never raises its status. Nothing was written for this row.",
+      "remedy": "Tell the user what you would change; they change it on the feature's web page.",
       "retry": "no"
     },
     "set_cannot_be_default": {

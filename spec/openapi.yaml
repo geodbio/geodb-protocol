@@ -15243,6 +15243,130 @@ paths:
                 type: integer
       summary: Get one of the mineral vocabulary
       x-geodb-extension: true
+  /api/v2/model-contacts/:
+    get:
+      operationId: model_contacts_retrieve
+      description: 'For chosen units of ONE logging set (`family`, `set`, `units`),
+        per hole: `contacts`, each place the hole enters (`side`: `hanging_wall`,
+        the unit''s top) or leaves (`footwall`, its base) a unit while logging continues,
+        with along-hole `depth` (metres), `xyz` in the `frame` (the project local
+        grid, the frame of a drill sample''s xyz_from), `xyz_status`, `beyond` (the
+        units logged on the other side) and `in_overlap`. Not contacts: `gaps` (a
+        unit meeting unlogged core), `open_ends` (a unit at the top or end of the
+        hole or log: an inequality for a model). `overlaps` lists overlapping rows
+        where the table refuses them (`overlap_rule`). `orientations`: the drill-structure
+        measurements, `planes` and `lines` separately, each with `as_logged`, `derived_from_core`
+        (oriented rows, under the stated `convention`), the measured angles and `hole_direction`,
+        and its feature tie (`assigned_by`). Azimuths are in the reference the hole
+        traces use (`frame`).'
+      summary: Contacts of chosen units down the holes, with the drill-structure orientations
+      parameters:
+      - in: query
+        name: family
+        schema:
+          type: string
+        description: 'The logging table: lithology, formation (the lithology rows''
+          formation column), alteration, mineralization, veins or custom_intervals.'
+      - in: query
+        name: holes
+        schema:
+          type: string
+        description: Only these holes (ids or names, comma-separated).
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Holes per page (default 10, at most 50; over it is served at
+          50 and reported in `limit_clamped`).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Holes to skip (default 0).
+      - in: query
+        name: orientations
+        schema:
+          type: boolean
+        description: false leaves the orientations out.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: set
+        schema:
+          type: string
+        description: 'The ONE logging set (id or name). Needed when the project has
+          several sets of this table: the answer is then `set_choice_required` listing
+          them; ask the person which.'
+      - in: query
+        name: table
+        schema:
+          type: string
+        description: 'custom_intervals only: the custom drill table (id or name).'
+      - in: query
+        name: units
+        schema:
+          type: string
+        description: The units to follow (names or ids, comma-separated); none = every
+          unit the set holds.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelContacts'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/model-runs/:
     get:
       operationId: model_runs_retrieve
@@ -21496,6 +21620,294 @@ paths:
               schema:
                 type: integer
       summary: Get one of the certified reference materials
+      x-geodb-extension: true
+  /api/v2/structural-feature-relations/:
+    get:
+      operationId: structural_feature_relations_retrieve
+      description: 'Every live relation of the project''s structural features: `id`,
+        `from_feature`, `kind` (`abuts`: the fault ends against the other; `splays_from`:
+        it branches off the other; `cuts`: it cuts the other, which is older; `offsets`:
+        a fault offsets a logged unit), and its target, `to_feature`, `to_lithology`
+        or `to_formation` (ids), and `notes`. Write them with the records endpoint,
+        `model: StructuralFeatureRelation`.'
+      summary: A project's structural feature relations
+      parameters:
+      - in: query
+        name: feature
+        schema:
+          type: string
+        description: Only relations from or to this feature (id or name).
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuralFeatureRelations'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/structural-features/:
+    get:
+      operationId: structural_features_retrieve
+      description: 'Every live named structural feature of the project: `id`, `name`,
+        `kind` (fault, shear_zone, vein_set, unconformity, fold_axial_surface, fold_hinge_line,
+        form_line, other), `measures` (`plane` or `line`, from the kind), `fold_sense`,
+        the kinematics of a fault or shear zone (`movement_sense`, `displacement`
+        with `displacement_min` / `displacement_max`, `slip_pitch` or `slip_trend`
+        + `slip_plunge`, `extent_major` / `extent_intermediate` / `extent_minor`,
+        all lengths in `length_units`, each group with its `*_source`), `chronology_rank`
+        (1 = youngest), `status` (observed, interpreted, inferred) and `status_set_by`
+        (`person` or `ai`), `notes`, `url`, and `ties`: how many drill intercepts
+        (`drill_structures`) and surface measurements (`structures`) are tied to it,
+        `ai` of them by an AI. With `feature`, the one feature also lists `tied`:
+        each tied measurement `{model, id, feature, by, status}`. Write them with
+        the records endpoint, `model: StructuralFeature` / `StructuralFeatureTie`.'
+      summary: A project's named structural features
+      parameters:
+      - in: query
+        name: feature
+        schema:
+          type: string
+        description: Only this feature (id or name); adds its `tied` measurements.
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: Only features of this kind.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuralFeatures'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/structural-model-inputs/:
+    get:
+      operationId: structural_model_inputs_retrieve
+      description: 'Engine-neutral `tables` that map one to one onto LoopStructural
+        ProcessInputData (`engine_map` says which): `contacts` (with `family` + `set`
+        + `units`, as model-contacts/ computes them), `contact_orientations` and `lineations`
+        (measurements tied to no feature, never guessed into one), `fault_locations`
+        (tied measurements and trace points), `fault_orientations`, `fault_properties`
+        (only what each fault STATES; `not_stated` names the rest), `fault_edges`
+        (abut / splay), `relations`, `folds`, `unconformities` and `other_features`.
+        Every tied row says who tied it (`assigned_by`: person or ai) and the tie''s
+        status; `value_source` says whether an orientation was logged or derived from
+        core angles. X, Y, Z are in the `frame`; displacements and extents in each
+        fault''s `length_units`.'
+      summary: A project's structural model inputs, one table per engine input
+      parameters:
+      - in: query
+        name: family
+        schema:
+          type: string
+        description: 'The logging table: lithology, formation (the lithology rows''
+          formation column), alteration, mineralization, veins or custom_intervals.'
+      - in: query
+        name: holes
+        schema:
+          type: string
+        description: Only these holes (ids or names, comma-separated).
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Holes per page (default 10, at most 50; over it is served at
+          50 and reported in `limit_clamped`).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Holes to skip (default 0).
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: set
+        schema:
+          type: string
+        description: 'The ONE logging set (id or name). Needed when the project has
+          several sets of this table: the answer is then `set_choice_required` listing
+          them; ask the person which.'
+      - in: query
+        name: table
+        schema:
+          type: string
+        description: 'custom_intervals only: the custom drill table (id or name).'
+      - in: query
+        name: tables
+        schema:
+          type: string
+        description: Only these tables (comma-separated).
+      - in: query
+        name: units
+        schema:
+          type: string
+        description: The units to follow (names or ids, comma-separated); none = every
+          unit the set holds.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuralModelInputs'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
       x-geodb-extension: true
   /api/v2/structures/:
     get:
@@ -32505,6 +32917,8 @@ components:
       - MB
       - CB
       - CT
+      - FX
+      - AP
       - OT
       type: string
       description: |-
@@ -32518,6 +32932,8 @@ components:
         * `MB` - Matrix Supported Breccia
         * `CB` - Clast Supported Breccia
         * `CT` - Contact
+        * `FX` - Fold Axis
+        * `AP` - Axial Plane
         * `OT` - Other
     FeedbackDuplicate:
       type: object
@@ -35076,6 +35492,67 @@ components:
       description: |-
         * `categorical` - Categorical
         * `numeric` - Numeric
+    ModelContacts:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Every hole with something to serve, across all pages.
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        page_holes:
+          type: array
+          items:
+            type: string
+        project:
+          type: object
+          additionalProperties: {}
+        frame:
+          type: object
+          additionalProperties: {}
+        contacts:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        open_ends:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        gaps:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        overlaps:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        orientations:
+          type: object
+          additionalProperties: {}
+        counts:
+          type: object
+          additionalProperties: {}
+      required:
+      - contacts
+      - count
+      - counts
+      - frame
+      - gaps
+      - next
+      - open_ends
+      - overlaps
+      - page_holes
+      - previous
+      - project
+      additionalProperties: false
     ModelEnum:
       enum:
       - drill_collars
@@ -44062,6 +44539,90 @@ components:
         * `R4` - R4 - Strong (50-100 MPa)
         * `R5` - R5 - Very Strong (100-250 MPa)
         * `R6` - R6 - Extremely Strong (>250 MPa)
+    StructuralFeatureRelations:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - project
+      - results
+      additionalProperties: false
+    StructuralFeatures:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - project
+      - results
+      additionalProperties: false
+    StructuralModelInputs:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Every hole with something to serve, across all pages.
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        page_holes:
+          type: array
+          items:
+            type: string
+        project:
+          type: object
+          additionalProperties: {}
+        frame:
+          type: object
+          additionalProperties: {}
+        engine_map:
+          type: object
+          additionalProperties: {}
+        tables:
+          type: object
+          additionalProperties: {}
+        features:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        counts:
+          type: object
+          additionalProperties: {}
+      required:
+      - count
+      - counts
+      - engine_map
+      - features
+      - frame
+      - next
+      - page_holes
+      - previous
+      - project
+      - tables
+      additionalProperties: false
     StructureRead:
       type: object
       properties:

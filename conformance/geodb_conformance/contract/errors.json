@@ -499,6 +499,12 @@
       "remedy": "Poll the export at `exports/<job_id>/` (its `status_path`) every Retry-After seconds; this link works once its state is done.",
       "retry": "after"
     },
+    "feature_limit_reached": {
+      "http": 409,
+      "meaning": "(per row) The project already holds the most live structural features it may have; the row was not written.",
+      "remedy": "Ask the user whether some features can go to the Trash, then resend.",
+      "retry": "no"
+    },
     "feedback_rate_limited": {
       "http": 429,
       "meaning": "This key, or the person it acts for, has filed 100 reports in the last 24 hours (the same summary again is never counted: it answers with the id already filed).",
@@ -1301,6 +1307,12 @@
       "http": 401,
       "meaning": "The session key expired (session keys last one hour) or was retired by newer session keys. The connection (grant) behind it is still valid; only the key needs replacing.",
       "remedy": "Call your geoDB connection's session_key tool for a fresh key, then retry this same request with the new key. Do this without asking the user: nothing needs their action. A job you started (an export, a dataset load or undo) keeps running: poll it again with the new key and it is found. To avoid this, renew a few minutes before the expires_at the session_key tool returned.",
+      "retry": "no"
+    },
+    "set_by_person": {
+      "http": 409,
+      "meaning": "(per row) A person set this value (a structural feature's status, or a measurement's tie to a feature); a write through a key does not replace or remove it, never records a feature as observed and never raises its status. Nothing was written for this row.",
+      "remedy": "Tell the user what you would change; they change it on the feature's web page.",
       "retry": "no"
     },
     "set_cannot_be_default": {
