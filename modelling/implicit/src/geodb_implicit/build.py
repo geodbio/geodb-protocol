@@ -274,16 +274,20 @@ def ground_surface(data):
     return z
 
 
-def fault_tables(data, displacements=None):
-    """(locations, orientations, properties DataFrame, [Fault]) for the engine."""
+def fault_tables(data, displacements=None, sampled=None):
+    """(locations, orientations, properties DataFrame, [Fault]) for the engine.
+    ``sampled``: ``{fault: {"value", "low", "high", "from"}}``, a displacement
+    an ensemble drew from a range (``from`` says whose range: "the project's
+    stated range" or "the user's range")."""
     displacements = dict(displacements or {})
+    sampled = dict(sampled or {})
     locations = data.table("fault_locations")
     orientations = data.table("fault_orientations")
     stated = {}
     for row in data.rows.get("fault_properties") or []:
         stated[row.get("fault_name")] = row
     names = data.faults()
-    unknown = sorted(set(displacements) - set(names))
+    unknown = sorted((set(displacements) | set(sampled)) - set(names))
     if unknown:
         raise ModelInputError(f"Displacement given for {', '.join(unknown)}, which has no location or orientation "
                               "on the project.")
@@ -292,7 +296,11 @@ def fault_tables(data, displacements=None):
         props = stated.get(name) or {}
         value = props.get("displacement")
         sense = props.get("movement_sense")
-        if name in displacements:
+        if name in sampled:
+            draw = sampled[name]
+            magnitude = abs(float(draw["value"]))
+            source = f"sampled from {draw.get('from') or 'a range'} {float(draw['low']):g} to {float(draw['high']):g}"
+        elif name in displacements:
             magnitude, source = abs(float(displacements[name])), "given by the user"
         elif value is not None:
             magnitude, source = abs(float(value)), "stated"
@@ -411,10 +419,12 @@ def model_box(data, padding):
 # The build                                                                     #
 # --------------------------------------------------------------------------- #
 def build(data, order, *, thicknesses=None, displacements=None, bedding_types=("BD",), value_sources=None,
-          padding=None, nelements=None, quiet=True):
+          padding=None, nelements=None, quiet=True, box=None, sampled=None):
     """Build the model. ``order``: units youngest first, the basement last
     (the user's). ``thicknesses`` / ``displacements``: the user's, by name.
-    Returns :class:`Model`."""
+    ``box`` (lo, hi): a fixed model box (an ensemble keeps one box for every
+    realisation); ``sampled``: displacements an ensemble drew from a range
+    (:func:`fault_tables`). Returns :class:`Model`."""
     from LoopStructural import GeologicalModel
     from LoopStructural.modelling import ProcessInputData
     if quiet:
@@ -448,15 +458,19 @@ def build(data, order, *, thicknesses=None, displacements=None, bedding_types=("
                                   "(thicknesses=).")
     if order[0] not in given and order[0] not in estimated:
         thick[order[0]] = max(thick.values()) if thick else 1.0
-    loc, ori, props, faults = fault_tables(data, displacements)
+    loc, ori, props, faults = fault_tables(data, displacements, sampled)
     edges = fault_edges(data, [f.name for f in faults])
     offset_names = set(props.index)
     surface_names = [f.name for f in faults if f.name not in offset_names]
     offset_edges = [e for e in edges if e[0] in offset_names and e[1] in offset_names]
-    span = model_box(data, 0.0)
-    if padding is None:
-        padding = float(0.05 * np.max(span[1] - span[0]))
-    lo, hi = model_box(data, padding)
+    if box is not None:
+        lo, hi = (np.asarray(v, dtype=float) for v in box)
+        padding = float(padding or 0.0)
+    else:
+        span = model_box(data, 0.0)
+        if padding is None:
+            padding = float(0.05 * np.max(span[1] - span[0]))
+        lo, hi = model_box(data, padding)
     if nelements is None:
         from .engines import pick
         nelements = pick(data, box=(lo, hi))["nelements"]
@@ -522,6 +536,9 @@ def build(data, order, *, thicknesses=None, displacements=None, bedding_types=("
         if fault.source == "stated":
             choice = f"fault {fault.name}: displacement {abs(fault.used):g} as the project states it"
             reason = "stated on the fault"
+        elif fault.source.startswith("sampled"):
+            choice = f"fault {fault.name}: displacement {abs(fault.used):g} {fault.source}"
+            reason = "one realisation of an ensemble: drawn within the range, never outside it"
         elif fault.source == "given by the user":
             choice = f"fault {fault.name}: displacement {abs(fault.used):g} given by the user"
             reason = ("the project states none" if fault.stated is None else
@@ -564,7 +581,8 @@ def build(data, order, *, thicknesses=None, displacements=None, bedding_types=("
                   "beyond the data",
         "alternatives": ["gstlearn potential-field kriging (one unit, no faults)", "a finer or coarser support"],
         "reason": "the engine picker (several units and faults; ENGINES.md)",
-        "effect": f"built in {seconds:.1f} s"})
+        "effect": f"built in {seconds:.1f} s"
+                  + (" (the box fixed by the caller, the same for every realisation)" if box is not None else "")})
     surface = ground_surface(data)
     return Model(engine=engine, surfaces=surfaces, sides=sides, order=order, column=column, faults=faults,
                  box=(lo, hi), thicknesses=thick,
