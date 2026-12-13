@@ -9,6 +9,12 @@ keeps what you file, and publishes tested helpers like this one.
 pip install geodb-implicit          # geodb-client >= 0.3.14, LoopStructural 1.12
 ```
 
+Where the package index does not have it yet, install it from this repository:
+
+```bash
+pip install "git+https://github.com/geodbio/geodb-protocol#subdirectory=modelling/implicit"
+```
+
 Apache-2.0. GemPy is not a dependency (it is EUPL-licensed); if you want it,
 that is your user's call.
 
