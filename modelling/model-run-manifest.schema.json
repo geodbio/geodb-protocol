@@ -1,5 +1,77 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "decision_log": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "choice",
+          "reason"
+        ],
+        "properties": {
+          "choice": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What was decided, in plain words (\"closed the unit at the drilling\")."
+          },
+          "alternatives": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "The other ways considered, one each (\"continue it to the model edge\")."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Why this one."
+          },
+          "effect": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What the choice changed in the result, with numbers where there are any (\"3.8 M m3 instead of 8.9 M m3\")."
+          },
+          "ties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "feature"
+            ],
+            "description": "When the run tied logged measurements to a named structural feature on the person's behalf: the feature, how many, and the write that did it (its Undo).",
+            "properties": {
+              "feature": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "description": "The feature's id or name."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "How many measurements were tied."
+              },
+              "write_id": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The write_id of the tie write (one Undo takes them back)."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "$id": "https://spec.geodb.io/modelling/v1/model-run-manifest.json",
   "title": "Model run manifest",
   "description": "How a computed 3D object was made: what data went in, with which settings, by which script, in which environment, what came out and which checks it passed. Filed with the object so that anyone with a code sandbox can run the same recipe again on current data. geoDB checks the structure and the file hashes; it never judges the content and never executes a recipe.",
@@ -255,6 +327,9 @@
             "object"
           ],
           "description": "Grade shell: where the range and anisotropy came from, in words, or {\"run\": <model run id>} for a filed variogram."
+        },
+        "decisions": {
+          "description": "The decision log (a list of $defs.decision_log entries): each choice that changed the result, the alternatives weighed, why, and what it changed. Required for an estimate_report; for a grade_shell, a solid (a domain) and a block_model a missing log is a warning; optional for the rest. List the measurements the run tied to a structural feature on the person's behalf as decisions with \"ties\". Laid out as a table in the model run report."
         }
       }
     },
@@ -720,7 +795,8 @@
               "transform",
               "below_detection",
               "assumptions",
-              "limitations"
+              "limitations",
+              "decisions"
             ]
           },
           "parameters": {
@@ -748,6 +824,33 @@
                   "string",
                   "object"
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "variogram",
+              "validation",
+              "estimate_report"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "disclosure": {
+            "properties": {
+              "decisions": {
+                "$ref": "#/$defs/decision_log"
               }
             }
           }
