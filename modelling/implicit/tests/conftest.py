@@ -5,11 +5,32 @@ open plunging anticline; no customer data), and a model built from it once."""
 import gzip
 import json
 import os
+import socket
 
 import pytest
 
 HERE = os.path.dirname(__file__)
 ORDER = ["KSL", "KSS", "KLS", "KSH", "KCG", "BSM"]
+
+
+class NetworkUsed(RuntimeError):
+    """A test reached for the network: every test here runs offline on the shipped data."""
+
+
+@pytest.fixture(scope="session", autouse=True)
+def offline():
+    """No test may open a network connection (CI promises "no network beyond pip"):
+    any connect other than a local socket file raises NetworkUsed."""
+    real = socket.socket.connect
+
+    def refuse(sock, address):
+        if sock.family == getattr(socket, "AF_UNIX", None):
+            return real(sock, address)
+        raise NetworkUsed(f"a test tried to connect to {address!r}")
+
+    socket.socket.connect = refuse
+    yield
+    socket.socket.connect = real
 
 
 @pytest.fixture(scope="session")

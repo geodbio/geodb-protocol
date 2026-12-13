@@ -1,0 +1,54 @@
+name: geodb-implicit
+
+# The geodb-implicit package's tests (modelling/implicit/), on the bundled
+# SIMULATED Kestrel faulted fold (tests/data/kestrel_inputs.json.gz; no customer
+# data, no credentials). They build real LoopStructural models: 30 tests in about
+# 2 minutes on a quiet 4-CPU machine (rehearsed 2026-12-13 from this pinned set).
+#
+# Pinned: ci/requirements-test.txt is the exact set the tests passed on, the
+# transitive closure included. The package itself goes in with --no-deps.
+# geodb-client is a declared dependency the code never imports (the caller hands
+# a client in), so the tests need none.
+#
+# Offline: the only network use is pip. tests/conftest.py refuses every other
+# connection (test_offline.py proves the guard holds).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'modelling/implicit/**'
+      - '.github/workflows/implicit.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'modelling/implicit/**'
+      - '.github/workflows/implicit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: geodb-implicit tests (Kestrel, pinned)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: modelling/implicit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the pinned test set, then the package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ci/requirements-test.txt
+          pip install --no-deps .
+
+      - name: Run the tests
+        run: python -m pytest -q --durations=10
