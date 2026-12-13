@@ -262,23 +262,27 @@ def main(argv):
         sys.stdout.write(json.dumps({**summary, 'filed': False, 'wrote': folder}, indent=2, default=str) + '\n')
         return
 
-    token = filing.confirm_token(p['project'], outputs, p)
+    # What filing will do (a new layer, or the next version of one) is part of
+    # what the user says yes to: the token binds it.
+    plan = filing.layer_plan(gx, p['project'], outputs, STATE)
+    token = filing.confirm_token(p['project'], outputs, p, plan)
     if not options['confirm']:
-        plan = filing.prepare(gx, p['project'], folder, outputs, [s['file'] for s in snapshots], table_path)
-        sys.stdout.write(json.dumps({**summary, 'filed': False, **plan, 'confirm_token': token,
+        shown = filing.prepare(gx, p['project'], folder, outputs, [s['file'] for s in snapshots], table_path, plan)
+        sys.stdout.write(json.dumps({**summary, 'filed': False, **shown, 'confirm_token': token,
                                      'next': f'show the user; after their yes: uv run {recipe_name} '
                                              f'{args[0] if args else "parameters.json"} --confirm {token}'},
                                     indent=2, default=str) + '\n')
         return
     if options['confirm'] != token:
-        raise SystemExit('The model built now differs from the one shown (the data or the settings changed): '
-                         'run it again without --confirm and show the user the new result. Nothing was filed.')
+        raise SystemExit('The model or what filing it would do differs from what was shown (the data, the '
+                         'settings or the project\'s mesh layers changed): run it again without --confirm and show '
+                         'the user the new result. Nothing was filed.')
     table['project_file'] = filing.upload_inputs(gx, p['project'], folder, snapshots, table_path, STATE)
     method = (f'LoopStructural FDI (geodb-implicit) of {len(model.contacts_used)} logged contacts, '
               f'{model.orientations_used} bedding planes and {len(model.faults)} faults; one unit of '
               f'{" > ".join(model.order)} per layer.')
     result = filing.file(gx, p['project'], folder, outputs, manifests(), recipe_name=recipe_name, recipe_text=recipe,
-                         log_text='\n'.join(LOG), method=method, state_file=STATE,
+                         log_text='\n'.join(LOG), method=method, token=token, plan=plan, state_file=STATE,
                          accept_warnings=options['accept_warnings'])
     sys.stdout.write(json.dumps({**summary, **result}, indent=2, default=str) + '\n')
 

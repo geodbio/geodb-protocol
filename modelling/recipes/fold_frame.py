@@ -227,6 +227,12 @@ def main(argv):
     table_path = os.path.join(folder, 'fold_report.csv')
     with open(table_path, 'wb') as handle:
         handle.write(table)
+    snapshots = []
+    if not offline:
+        # The input snapshot: the audit package's offline re-run reads it (--inputs).
+        for item, name, blob in inputs.write_snapshot(data, os.path.join(folder, 'snapshot')):
+            snapshots.append({'file': name, 'sha256': hashlib.sha256(blob).hexdigest(),
+                              'fingerprint': item['fingerprint']})
     decisions = [
         {'choice': 'the fold-axis lines tied to each fold feature as its measured axis (their principal direction)',
          'alternatives': ['every line of a lineation type, tied or not'],
@@ -278,15 +284,22 @@ def main(argv):
         dry = gx.file_model_run(manifest, recipe, p['project'], recipe_name=recipe_name, log='\n'.join(LOG),
                                 dry_run=True)
         sys.stdout.write(json.dumps({**summary, 'filed': False, 'would_write': [
-            'project file fold_report.csv (the fold table)', 'a validation model run with its manifest, recipe and log'],
+            'project file fold_report.csv (the fold table)', f'{len(snapshots)} input snapshot files (Parquet)',
+            'a validation model run with its manifest, recipe and log'],
             'dry_run': dry.body, 'confirm_token': token,
             'next': f'show the user; after their yes: uv run {recipe_name} {args[0] if args else "parameters.json"} '
                     f'--confirm {token}'}, indent=2, default=str) + '\n')
         return
     if options['confirm'] != token:
         raise SystemExit('The result differs from the one shown: run it again without --confirm. Nothing was filed.')
-    uploaded = gx.upload_project_file(table_path, p['project'], 'OT')
-    manifest['outputs'][0]['project_file'] = uploaded.id
+    # Each file uploaded once (uploaded.json keeps the ids, so a retry after a cut-off
+    # sends nothing twice); a refused upload stops the run.
+    manifest['outputs'][0]['project_file'] = filing.upload_inputs(gx, p['project'], folder, snapshots, table_path,
+                                                                  os.path.join(folder, 'uploaded.json'))
+    for index, item in enumerate(snapshots):
+        manifest['outputs'].append({'file': item['file'], 'sha256': item['sha256'], 'role': 'snapshot',
+                                    'input': index, 'fingerprint': item['fingerprint'],
+                                    'project_file': item['project_file']})
     checked = gx.file_model_run(manifest, recipe, p['project'], recipe_name=recipe_name, log='\n'.join(LOG),
                                 dry_run=True)
     warnings = [w.get('code') for row in checked.rows for w in row.get('warnings') or []]
