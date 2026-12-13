@@ -202,6 +202,10 @@ def test_a_unit_every_realisation_agrees_on_files_one_mesh_and_says_so():
                                       ["A"])
     assert outputs["A"]["members"] == [] and outputs["A"]["member_names"] == ["P90 = P50 = P10"]
     assert any("no spread" in n for n in outputs["A"]["notes"])
+    partial = filing.ensemble_outputs({"A": {"members": {"P10": solid}, "notes": ["P90: none", "P50: none"]}},
+                                      ["A"])
+    assert not any("no spread" in n for n in partial["A"]["notes"])
+    assert any("only P10" in n for n in partial["A"]["notes"])
 
 
 def test_the_block_table_is_in_the_base_system_with_probability_columns(toy):

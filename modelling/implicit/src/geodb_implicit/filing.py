@@ -236,7 +236,12 @@ def ensemble_outputs(shells, order, colours=None, preferred="P50"):
         default = next((m["name"] for m in members if preferred in m["levels"]), members[0]["name"])
         if len(members) == 1:
             only = members[0]
-            notes.append(f"every level gives the same {unit} ({only['name']}): one mesh, no spread for this unit")
+            if len(only["levels"]) == len(found["members"]) and not found.get("notes"):
+                notes.append(f"every level gives the same {unit} ({only['name']}): one mesh, no spread for this "
+                             "unit")
+            else:
+                notes.append(f"only {only['name']} of {unit} has cells: one mesh (the levels with none are "
+                             "listed above)")
             out[unit] = {**{k: only[k] for k in ("file", "glb", "sha256", "triangles", "volume", "closed",
                                                  "under_caps")},
                          "members": [], "member_names": [only["name"]], "default_member": None, "color": color,

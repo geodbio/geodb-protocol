@@ -460,7 +460,7 @@ def aggregate(result):
     with np.errstate(divide="ignore", invalid="ignore"):
         terms = np.where(probability > 0, probability * np.log(probability), 0.0)
     entropy = (-terms.sum(axis=0) / math.log(units)) if units > 1 else np.zeros(labels.shape[1])
-    entropy = np.clip(entropy, 0.0, 1.0).astype(np.float32)
+    entropy = (np.clip(entropy, 0.0, 1.0) + 0.0).astype(np.float32)   # + 0.0: never a -0.0
     likely = probability.argmax(axis=0).astype(np.int16)
     probability[:, ~below] = np.nan
     entropy[~below] = np.nan
