@@ -5,13 +5,14 @@ name: geodb-implicit
 # data, no credentials). They build real LoopStructural models: 30 tests in about
 # 2 minutes on a quiet 4-CPU machine (rehearsed 2026-12-13 from this pinned set).
 #
-# Pinned: ci/requirements-test.txt is the exact set the tests passed on, the
-# transitive closure included. The package itself goes in with --no-deps.
+# Pinned: pip itself, and ci/requirements-test.txt, the exact set the tests passed
+# on (the transitive closure and the build backend included). The package goes in
+# with --no-deps --no-build-isolation, so nothing unpinned is fetched.
 # geodb-client is a declared dependency the code never imports (the caller hands
 # a client in), so the tests need none.
 #
 # Offline: the only network use is pip. tests/conftest.py refuses every other
-# connection (test_offline.py proves the guard holds).
+# connection and name lookup from configure time on (test_offline.py proves it).
 
 on:
   push:
@@ -46,9 +47,9 @@ jobs:
 
       - name: Install the pinned test set, then the package
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install pip==26.3.1
           pip install -r ci/requirements-test.txt
-          pip install --no-deps .
+          pip install --no-deps --no-build-isolation .
 
       - name: Run the tests
         run: python -m pytest -q --durations=10

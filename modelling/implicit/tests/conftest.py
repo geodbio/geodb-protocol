@@ -17,20 +17,32 @@ class NetworkUsed(RuntimeError):
     """A test reached for the network: every test here runs offline on the shipped data."""
 
 
-@pytest.fixture(scope="session", autouse=True)
-def offline():
-    """No test may open a network connection (CI promises "no network beyond pip"):
-    any connect other than a local socket file raises NetworkUsed."""
-    real = socket.socket.connect
+def _refuse_network():
+    """No test may use the network (CI promises "no network beyond pip"): a connect
+    other than a local socket file, and any name lookup, raise NetworkUsed. Installed
+    at configure time, so collection and imports are covered too. A subprocess or a
+    socket opened inside a C extension is out of its reach; none is used here."""
+    local = getattr(socket, "AF_UNIX", None)
+    connect, connect_ex = socket.socket.connect, socket.socket.connect_ex
 
-    def refuse(sock, address):
-        if sock.family == getattr(socket, "AF_UNIX", None):
-            return real(sock, address)
-        raise NetworkUsed(f"a test tried to connect to {address!r}")
+    def guard(real):
+        def refuse(sock, address):
+            if sock.family == local:
+                return real(sock, address)
+            raise NetworkUsed(f"a test tried to connect to {address!r}")
+        return refuse
 
-    socket.socket.connect = refuse
-    yield
-    socket.socket.connect = real
+    def no_lookup(*args, **kwargs):
+        raise NetworkUsed(f"a test tried to look up {args[:1]!r}")
+
+    socket.socket.connect = guard(connect)
+    socket.socket.connect_ex = guard(connect_ex)
+    socket.getaddrinfo = no_lookup
+    socket.gethostbyname = no_lookup
+
+
+def pytest_configure(config):
+    _refuse_network()
 
 
 @pytest.fixture(scope="session")
