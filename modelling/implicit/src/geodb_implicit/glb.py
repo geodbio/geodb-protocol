@@ -38,9 +38,9 @@ def write_glb(vertices, faces, color, generator="geodb-implicit"):
                                                 "metallicFactor": 0.0, "roughnessFactor": 0.9},
                        "doubleSided": True}],
         "accessors": [
-            {"bufferView": 0, "componentType": 5126, "count": int(len(positions)), "type": "VEC3",
+            {"bufferView": 0, "componentType": 5126, "count": len(positions), "type": "VEC3",
              "min": [float(v) for v in positions.min(axis=0)], "max": [float(v) for v in positions.max(axis=0)]},
-            {"bufferView": 1, "componentType": 5125, "count": int(len(indices)), "type": "SCALAR"}],
+            {"bufferView": 1, "componentType": 5125, "count": len(indices), "type": "SCALAR"}],
         "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": positions.nbytes, "target": 34962},
                         {"buffer": 0, "byteOffset": positions.nbytes, "byteLength": indices.nbytes, "target": 34963}],
         "buffers": [{"byteLength": len(blob)}],

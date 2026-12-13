@@ -24,9 +24,29 @@ lists every one it gets wrong.
 """
 
 import numpy as np
+import pandas as pd
 
 from .build import FEATURE
 from .partition import ABOVE_GROUND
+
+#: The longest check detail the model-run manifest takes (its schema).
+DETAIL_LIMIT = 2000
+
+
+def joined(parts, limit, lead="", tail="", more="in the run's table output"):
+    """``lead`` + the parts joined by "; " + ``tail``, within ``limit``
+    characters: past it, as many parts as fit and "... and N more (<more>)"."""
+    body = "; ".join(parts)
+    if len(lead) + len(body) + len(tail) <= limit:
+        return lead + body + tail
+    kept = []
+    for i, part in enumerate(parts):
+        note = f"; ... and {len(parts) - i - 1} more ({more})"
+        if len(lead) + len("; ".join([*kept, part])) + len(note) + len(tail) > limit:
+            break
+        kept.append(part)
+    left = len(parts) - len(kept)
+    return lead + "; ".join(kept) + f"; ... and {left} more ({more})" + tail
 
 
 def _pct(n, d):
@@ -76,11 +96,11 @@ def contacts_right_side(model, data, step=None, threshold=0.9):
              for k, v in sorted(per_block.items())]
     worst = min((t["share"] for t in table), default=0.0)
     check = {"name": "contacts_right_side", "pass": bool(right / total >= threshold and worst >= threshold - 0.1),
-             "detail": (f"{right} of {total} logged contacts ({_pct(right, total)}) have the logged unit "
-                        f"{step:.1f} above and below them in the model; per fault block: "
-                        + "; ".join(f"{t['block']} {t['right_side']}/{t['contacts']}" for t in table)
-                        + f". The {len(wrong)} it gets wrong are listed (output contacts_wrong). Least squares: "
-                          "not every contact is honoured.")}
+             "detail": joined([f"{t['block']} {t['right_side']}/{t['contacts']}" for t in table], DETAIL_LIMIT,
+                              lead=(f"{right} of {total} logged contacts ({_pct(right, total)}) have the logged "
+                                    f"unit {step:.1f} above and below them in the model; per fault block: "),
+                              tail=(f". The {len(wrong)} it gets wrong are listed (output contacts_wrong). Least "
+                                    "squares: not every contact is honoured."))}
     return check, wrong, table
 
 
@@ -108,8 +128,12 @@ def fault_distance(model, name, points):
 def fault_trace_misfit(model, data, tolerance=None):
     """(check, per-fault table)."""
     locations = data.table("fault_locations")
-    if not model.faults or not len(locations):
+    if not model.faults:
         return {"name": "fault_trace_misfit", "pass": True, "detail": "no fault in the model"}, []
+    if not len(locations):
+        return {"name": "fault_trace_misfit", "pass": False,
+                "detail": "no mapped trace point or logged intercept for any fault (orientations only): the "
+                          "distance from the data to the modelled faults cannot be measured"}, []
     tolerance = float(tolerance or max(5.0, (np.prod(model.box[1] - model.box[0]) / model.nelements) ** (1 / 3)))
     table = []
     for fault in model.faults:
@@ -120,21 +144,32 @@ def fault_trace_misfit(model, data, tolerance=None):
         d = fault_distance(model, fault.name, rows[["X", "Y", "Z"]].to_numpy(dtype=float))
         d = d[np.isfinite(d)]
         by_source = {}
-        for source in sorted(rows.get("source", np.array(["?"] * len(rows))).unique()):
-            sd = fault_distance(model, fault.name, rows[rows["source"] == source][["X", "Y", "Z"]].to_numpy(float))
+        sources = rows["source"] if "source" in rows else pd.Series(["?"] * len(rows), index=rows.index)
+        for source in sorted(sources.unique()):
+            sd = fault_distance(model, fault.name, rows[sources == source][["X", "Y", "Z"]].to_numpy(float))
             sd = sd[np.isfinite(sd)]
             if len(sd):
                 by_source[source] = round(float(np.median(sd)), 2)
-        table.append({"fault": fault.name, "points": int(len(rows)),
+        table.append({"fault": fault.name, "points": len(rows), "measured": len(d),
                       "median": round(float(np.median(d)), 2) if len(d) else None,
                       "p90": round(float(np.percentile(d, 90)), 2) if len(d) else None,
                       "max": round(float(d.max()), 2) if len(d) else None, "median_by_source": by_source})
     medians = [t["median"] for t in table if t.get("median") is not None]
-    check = {"name": "fault_trace_misfit", "pass": bool(medians and max(medians) <= tolerance),
-             "detail": "distance from the mapped trace points and logged intercepts to each modelled fault: "
-                       + "; ".join(f"{t['fault']} median {t.get('median')} / 90th pct {t.get('p90')} / max "
-                                   f"{t.get('max')} over {t['points']} points" for t in table)
-                       + f" (tolerance {tolerance:.1f}, in {data.length_unit})"}
+    unmeasured = [t["fault"] for t in table if t.get("median") is None]
+    parts = []
+    for t in table:
+        if t.get("median") is None:
+            parts.append(f"{t['fault']} not measured ({t['points']} points, none where the fault reaches)")
+            continue
+        beyond = t["points"] - t["measured"]
+        parts.append(f"{t['fault']} median {t['median']} / 90th pct {t['p90']} / max {t['max']} over "
+                     f"{t['measured']} points" + (f" ({beyond} beyond where the fault reaches, left out)"
+                                                  if beyond else ""))
+    check = {"name": "fault_trace_misfit", "pass": bool(medians and max(medians) <= tolerance and not unmeasured),
+             "detail": joined(parts, DETAIL_LIMIT,
+                              lead="distance from the mapped trace points and logged intercepts to each modelled "
+                                   "fault: ",
+                              tail=f" (tolerance {tolerance:.1f}, in {data.length_unit})")}
     return check, table
 
 
@@ -162,8 +197,8 @@ def displacement_used_vs_stated(model):
         if t["movement_sense"] == "not stated":
             parts[-1] += " (movement sense not stated: hanging wall down assumed)"
     check = {"name": "displacement_used_vs_stated", "pass": not silent,
-             "detail": ("; ".join(parts) if parts else "no fault in the model")
-                       + (f". Silently changed: {', '.join(silent)}" if silent else "")}
+             "detail": (joined(parts, DETAIL_LIMIT, tail=f". Silently changed: {', '.join(silent)}" if silent else "")
+                        if parts else "no fault in the model")}
     return check, table
 
 
@@ -188,12 +223,20 @@ def volume_partition(grid, solids=None, tolerance=0.05):
                 if volumes[name] > 50 * grid.cell_volume:
                     worst = max(worst, off)
         table.append(row)
-    ok = gaps == 0 and abs(summed - total) <= 1e-6 * max(total, 1.0) and worst <= tolerance
+    no_value, misplaced = grid.no_value_misplaced()
+    below = int(np.count_nonzero(grid.labels != ABOVE_GROUND))
+    ok = (gaps == 0 and abs(summed - total) <= 1e-6 * max(total, 1.0) and worst <= tolerance
+          and misplaced <= 0.005 * max(below, 1))
     check = {"name": "volume_partition", "pass": bool(ok),
              "detail": (f"{np.count_nonzero(grid.labels != ABOVE_GROUND):,} cells of {grid.cell:g} below the ground, "
                         f"each in exactly one unit ({gaps} in none); unit volumes sum to {summed:,.0f} of "
                         f"{total:,.0f} modelled" + (f"; each solid within {worst:.1%} of its cells' volume "
                                                     f"(units over 50 cells)" if solids else "")
+                        + (f"; {no_value:,} cells had no value from the engine and are counted as "
+                           f"{grid.names[-1]}" + (f", {misplaced:,} of them inside the sequence (not under "
+                                                  f"{grid.names[-1]} or the unit above it): a hole in the field"
+                                                  if misplaced else ", all under the lowest base")
+                           if no_value else "")
                         + "; no tonnage or grade is claimed")}
     return check, table
 
@@ -213,7 +256,11 @@ def fold_axis(model, data, threshold=15.0):
     ok = norm > 0
     cosine = np.abs(np.einsum("ij,ij->i", grad[ok] / norm[ok, None], vec[ok]))
     off_plane = np.degrees(np.arcsin(np.clip(cosine, 0, 1)))
-    median = float(np.median(off_plane)) if len(off_plane) else 90.0
+    if not len(off_plane):
+        return ({"name": "fold_axis", "pass": False,
+                 "detail": f"the model gives no bedding direction at any of the {len(lines)} fold-axis lines: the "
+                           "fold cannot be compared"}, [{"lines": len(lines), "median_off_plane": None}])
+    median = float(np.median(off_plane))
     check = {"name": "fold_axis", "pass": median <= threshold,
              "detail": (f"the {len(lines)} measured fold-axis lines lie a median {median:.1f} degrees off the "
                         f"model's bedding (90th percentile {float(np.percentile(off_plane, 90)):.1f}); "
@@ -242,7 +289,12 @@ def run_all(model, grid, data, solids=None):
         checks.append(check)
         tables["fold_axis"] = table
     skipped = model.skipped_contacts
+    reasons = {}
+    for row in skipped:
+        reasons[row["why"]] = reasons.get(row["why"], 0) + 1
     checks.append({"name": "contacts_left_out", "pass": True,
-                   "detail": f"{len(skipped)} logged contacts across which a unit is missing were not interpolated "
-                             "(a fault, an unconformity or a logging question); they are scored above"})
+                   "detail": joined([f"{n} {why}" for why, n in sorted(reasons.items(), key=lambda kv: -kv[1])],
+                                    DETAIL_LIMIT, lead=f"{len(skipped)} logged contacts were not interpolated: ",
+                                    tail="; those placed in 3D are scored above") if skipped else
+                   "every logged contact with the next unit of the order below it was interpolated"})
     return checks, tables

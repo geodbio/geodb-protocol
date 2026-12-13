@@ -24,6 +24,15 @@ contact".
 
 __version__ = "0.1.0"
 
-from . import build, checks, engines, filing, folds, glb, inputs, partition  # noqa: E402,F401
+from . import (
+    build,
+    checks,
+    engines,
+    filing,
+    folds,
+    glb,
+    inputs,
+    partition,
+)
 
-__all__ = ["build", "checks", "engines", "filing", "folds", "glb", "inputs", "partition", "__version__"]
+__all__ = ["__version__", "build", "checks", "engines", "filing", "folds", "glb", "inputs", "partition"]

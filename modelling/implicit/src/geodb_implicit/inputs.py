@@ -18,7 +18,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -58,7 +58,7 @@ class Inputs:
         return names
 
     def counts(self):
-        return {name: int(len(self.rows.get(name, []))) for name in TABLES}
+        return {name: len(self.rows.get(name, [])) for name in TABLES}
 
 
 # --------------------------------------------------------------------------- #
@@ -126,7 +126,7 @@ def from_answer(answer, filters, pulled_at=None):
     for name in ("fault_properties", "fault_edges", "unconformities"):
         rows[name] = _unique(rows.get(name), lambda r: json.dumps(r, sort_keys=True, default=str))
     rows["open_ends"] = list(((answer.get("contacts_source") or {}).get("open_ends")) or [])
-    pulled_at = pulled_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    pulled_at = pulled_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     project = (answer.get("project") or {}).get("id")
     return _assemble(project, answer.get("frame") or {}, rows, filters, pulled_at)
 

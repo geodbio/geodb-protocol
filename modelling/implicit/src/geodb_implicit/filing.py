@@ -19,7 +19,6 @@ import json
 import os
 import platform
 import re
-import uuid
 
 from .glb import MAX_MESH_BYTES, MAX_TRIANGLES, write_glb
 
@@ -55,15 +54,19 @@ def environment(packages):
 def unit_outputs(model, solids, colours=None):
     """``{unit: {file, glb, sha256, triangles, volume, color, closed, under_caps}}``
     for each unit that has a solid."""
-    out = {}
+    out, names = {}, set()
     for i, unit in enumerate(model.order):
         solid = solids.get(unit)
         if not solid:
             continue
+        stem = slug(unit)
+        if stem in names:                 # two units whose names slug alike keep apart files
+            stem = f"{stem}_{i + 1}"
+        names.add(stem)
         color = list((colours or {}).get(unit) or PALETTE[i % len(PALETTE)])
         data = write_glb(solid["vertices"], solid["faces"], color, generator="geodb-implicit")
-        out[unit] = {"file": f"{slug(unit)}_solid.glb", "glb": data, "sha256": sha256(data),
-                     "triangles": int(len(solid["faces"])), "volume": float(solid["volume"]), "color": color,
+        out[unit] = {"file": f"{stem}_solid.glb", "glb": data, "sha256": sha256(data),
+                     "triangles": len(solid["faces"]), "volume": float(solid["volume"]), "color": color,
                      "closed": bool(solid["closed"]),
                      "under_caps": len(data) <= MAX_MESH_BYTES and len(solid["faces"]) <= MAX_TRIANGLES}
     return out
@@ -90,6 +93,14 @@ def disclosure(model, data, unit, engine_choice):
     decisions = [{"choice": engine_choice["choice"], "alternatives": list(engine_choice["alternatives"]),
                   "reason": engine_choice["reason"], "effect": "the engine every unit's solid comes from"}]
     decisions += [dict(d) for d in model.decisions]
+    if len(decisions) > 50:                    # the contract's cap: the rest are named, never dropped unsaid
+        rest = decisions[49:]
+        decisions = decisions[:49] + [{
+            "choice": f"{len(rest)} further decisions, listed in the run log",
+            "reason": "the manifest takes at most 50 decisions",
+            "effect": "; ".join(d["choice"] for d in rest)[:1000]}]
+    offsets = {f.name for f in model.faults if f.used}
+    not_applied = [(a, b) for (a, b) in (model.sides or {}) if a not in offsets and b in offsets]
     return {
         "domain": f'the unit "{unit}" of the stratigraphic order {" > ".join(model.order)}, as logged',
         "sample_population": (f"{len(model.contacts_used)} conformable contacts and {model.orientations_used} "
@@ -113,9 +124,11 @@ def disclosure(model, data, unit, engine_choice):
             "least squares: not every logged contact is honoured (the checks list the ones it gets wrong)",
             "away from the drilling the units are carried on by the field to the model box",
             "the ground surface is interpolated between the collars",
-        ] + ([f"no displacement stated for {', '.join(surface)}: modelled as a surface with no offset, so units "
-              "are not offset across it"] if surface else []),
-        "decisions": decisions[:50],
+        ] + ([(f"no displacement stated for {', '.join(surface)}: modelled as a surface with no offset, so units "
+               "are not offset across it")] if surface else [])
+        + ([f"recorded but not applied: {b} abuts {a} ({a} has no stated displacement), so {b} offsets the units "
+            "on both sides of it" for a, b in not_applied] if not_applied else []),
+        "decisions": decisions,
     }
 
 
@@ -160,22 +173,44 @@ def layer_name(unit):
 
 
 def existing_layers(gx, project):
-    """``{name: id}`` of the project's live mesh layers (``mesh-layers/``)."""
+    """``{name: [id, ...]}`` of the project's live mesh layers (``mesh-layers/``)."""
     out, offset = {}, 0
     while True:
         page = gx._get("/mesh-layers/", params={"project": project, "limit": 500, "offset": offset})
         layers = page.get("mesh_layers") or []
         for layer in layers:
-            out.setdefault(layer.get("name"), layer.get("id"))
+            out.setdefault(layer.get("name"), []).append(layer.get("id"))
         if not page.get("next") or not layers:
             return out
         offset += len(layers)
 
 
-def confirm_token(project, outputs, parameters):
-    """The token a confirmed run must carry: the meshes and settings shown."""
+def layer_plan(gx, project, outputs, state_file=None):
+    """What filing each unit will do: ``{unit: {"name", "layer": id or None,
+    "ambiguous": [ids]}}``; ``layer`` None = a new layer, else the next version
+    of that layer. A name several live layers carry is ``ambiguous`` and is
+    never guessed. A unit whose SAME mesh an earlier confirmed run already
+    filed (kept in ``state_file``) keeps the plan it was filed under."""
+    done = _load(state_file).get("filed", {})
+    layers = existing_layers(gx, project)
+    plan = {}
+    for unit, output in outputs.items():
+        if done.get(unit, {}).get("sha256") == output["sha256"]:
+            plan[unit] = done[unit]["planned"]
+            continue
+        name = layer_name(unit)
+        ids = layers.get(name) or []
+        plan[unit] = {"name": name, "layer": ids[0] if len(ids) == 1 else None,
+                      "ambiguous": sorted(ids) if len(ids) > 1 else []}
+    return plan
+
+
+def confirm_token(project, outputs, parameters, plan=None):
+    """The token a confirmed run must carry: the meshes, the settings AND the
+    plan shown (which layers are made, which are versioned), so a layer made or
+    renamed in between changes the token."""
     text = json.dumps({"project": project, "meshes": sorted(o["sha256"] for o in outputs.values()),
-                       "parameters": parameters}, sort_keys=True, default=str)
+                       "parameters": parameters, "plan": plan}, sort_keys=True, default=str)
     return sha256(text.encode("utf-8"))[:16]
 
 
@@ -221,7 +256,7 @@ def _warnings(result):
     return out
 
 
-def prepare(gx, project, folder, outputs, snapshot_files, table_path):
+def prepare(gx, project, folder, outputs, snapshot_files, table_path, plan=None):
     """The server's dry run of every upload; NOTHING is written. Answers
     ``{would_write, refused, warnings}`` to show the user before their yes."""
     answers, would = [], []
@@ -238,15 +273,21 @@ def prepare(gx, project, folder, outputs, snapshot_files, table_path):
         _, result = _upload(gx, project, table_path, "OT", {}, dry_run=True)
         answers.append(result)
         would.append(f"project file {os.path.basename(table_path)} (the contacts the model gets wrong)")
-    layers = existing_layers(gx, project)
+    plan = plan or layer_plan(gx, project, outputs)
+    ambiguous = []
     for unit in outputs:
-        name = layer_name(unit)
-        would.append(f'the next version of mesh layer {layers[name]} "{name}"' if name in layers
-                      else f'a new mesh layer "{name}"')
+        step = plan[unit]
+        if step["ambiguous"]:
+            ambiguous.append({"reason_code": "ambiguous_match",
+                              "detail": f'{len(step["ambiguous"])} live mesh layers are named "{step["name"]}" '
+                                        f'(ids {step["ambiguous"]}): rename or retract all but one, or ask the user '
+                                        "which is this model's; nothing is guessed"})
+        would.append(f'the next version of mesh layer {step["layer"]} "{step["name"]}"' if step["layer"]
+                     else f'a new mesh layer "{step["name"]}"')
     would.append("each layer with its run (manifest, recipe, log); each layer write is dry-run first and stops "
                  "the run if it warns")
-    refused = [r for a in answers if a is not None for r in a.refused]
-    return {"would_write": would, "refused": refused,
+    refused = [r for a in answers if a is not None for r in a.refused] + ambiguous
+    return {"would_write": would, "refused": refused, "plan": plan,
             "warnings": sorted({w for a in answers if a is not None for w in _warnings(a)})}
 
 
@@ -265,26 +306,37 @@ def upload_inputs(gx, project, folder, snapshot_items, table_path, state_file=No
     return table_id
 
 
-def file(gx, project, folder, outputs, manifests, *, recipe_name, recipe_text, log_text, method, state_file=None,
-         accept_warnings=()):
-    """Upload and file every unit's solid (after the user's yes). Every layer
-    write is dry-run first; a refusal or a warning not in ``accept_warnings``
-    stops before ANY layer is written (uploads are kept in ``state_file`` and
-    never sent twice). ``manifests``: ``{unit: manifest}``."""
+def file(gx, project, folder, outputs, manifests, *, recipe_name, recipe_text, log_text, method, token, plan,
+         state_file=None, accept_warnings=()):
+    """Upload and file every unit's solid (after the user's yes), as ``plan``
+    says (the plan the confirm token was made over: a new layer, or the next
+    version of one layer; never re-read here). Every layer write is dry-run
+    first; a refusal or a warning not in ``accept_warnings`` stops before ANY
+    layer is written. Each live write carries an idempotency key made from the
+    token and the unit, so a retry after a cut-off cannot file twice; a unit
+    already filed under this token (``state_file``) is not sent again; a
+    refused live write stops the run and says what was filed before it.
+    ``manifests``: ``{unit: manifest}``."""
     state = _load(state_file)
-    layers = existing_layers(gx, project)
+    done = state.setdefault("filed", {})
+    ambiguous = {u: plan[u]["ambiguous"] for u in outputs if plan[u]["ambiguous"]}
+    if ambiguous:
+        return {"filed": False, "stopped": {u: {"refused": [{"reason_code": "ambiguous_match", "layers": ids}]}
+                                            for u, ids in ambiguous.items()}}
     bodies = {}
     for unit, output in outputs.items():
+        if done.get(unit, {}).get("sha256") == output["sha256"]:
+            continue                      # this very mesh was filed by an earlier, cut-off run of this token
         file_id, _ = _upload(gx, project, os.path.join(folder, output["file"]), "3D", state)
         _save(state_file, state)
-        name = layer_name(unit)
-        if name in layers:
-            manifests[unit]["replaces"] = layers[name]
+        step = plan[unit]
+        if step["layer"]:
+            manifests[unit]["replaces"] = step["layer"]
         run = {"manifest": manifests[unit], "recipe": recipe_text, "recipe_name": recipe_name, "log": log_text}
-        if name in layers:
-            record, intent = {"id": layers[name], "project_file": file_id, "method": method, "run": run}, "update"
+        if step["layer"]:
+            record, intent = {"id": step["layer"], "project_file": file_id, "method": method, "run": run}, "update"
         else:
-            record, intent = {"project": project, "project_file": file_id, "name": name, "method": method,
+            record, intent = {"project": project, "project_file": file_id, "name": step["name"], "method": method,
                               "run": run}, "create"
         bodies[unit] = (record, intent)
     stopped = {}
@@ -298,12 +350,20 @@ def file(gx, project, folder, outputs, manifests, *, recipe_name, recipe_text, l
         if warnings:
             stopped[unit] = {"warnings": warnings}
     if stopped:
-        return {"filed": False, "stopped": stopped}
-    filed = {}
+        return {"filed": False, "stopped": stopped, "layers": dict(done)}
     for unit, (record, intent) in bodies.items():
-        result = gx.write("MeshLayer", [record], intent, project=project, idempotency_key=str(uuid.uuid4()))
+        key = sha256(f"geodb-implicit:{token}:{unit}".encode())[:32]
+        result = gx.write("MeshLayer", [record], intent, project=project, idempotency_key=key)
         row = result.rows[0] if result.rows else {}
-        filed[unit] = {"layer": row.get("id") or (row.get("result") or {}).get("id"), "status": row.get("status"),
-                       "write_id": result.write_id, "url": (row.get("result") or {}).get("url"),
-                       "warnings": _warnings(result)}
-    return {"filed": True, "layers": filed}
+        if result.refused or not result.ok:
+            refused = result.refused or [row]
+            return {"filed": False, "layers": dict(done),
+                    "stopped": {unit: {"refused": [{"reason_code": r.get("reason_code"), "remedy": r.get("remedy"),
+                                                    "detail": r.get("detail")} for r in refused]}},
+                    "note": "the units under layers were filed before this refusal; the rest were not"}
+        done[unit] = {"layer": row.get("id") or (row.get("result") or {}).get("id"), "status": row.get("status"),
+                      "write_id": result.write_id, "url": (row.get("result") or {}).get("url"),
+                      "warnings": _warnings(result), "planned": plan[unit], "sha256": outputs[unit]["sha256"]}
+        _save(state_file, state)
+    return {"filed": True, "layers": {u: {k: v for k, v in done[u].items() if k not in ("planned", "sha256")}
+                                      for u in outputs if u in done}}

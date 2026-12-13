@@ -70,6 +70,25 @@ def _lines(fold):
     return [line for line in fold.get("lines") or [] if line.get("vector") and line.get("xyz_status", "ok") == "ok"]
 
 
+def axial_normals(axial_planes):
+    """(the direction across the fold, the axial-plane normals turned to agree
+    with it). Sign-free: an upright fold's axial planes logged dipping either
+    way (88 towards 090 and 88 towards 270) have near-opposite normals that a
+    plain mean cancels; their principal direction does not. The direction's
+    sign follows the normals' mean where it is clear, else points up / east:
+    the frame's check (its axis) does not depend on it."""
+    n = np.asarray(axial_planes[["nx", "ny", "nz"]].to_numpy(dtype=float))
+    n = n / np.linalg.norm(n, axis=1)[:, None]
+    across, _ = mean_axis(n)
+    mean = n.mean(axis=0)
+    for ref in (mean if np.linalg.norm(mean) > 0.5 else None, np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0])):
+        if ref is not None and abs(float(across @ ref)) > 1e-6:
+            if across @ ref < 0:
+                across = -across
+            break
+    return across, n * np.where(n @ across < 0, -1.0, 1.0)[:, None]
+
+
 def hinge(axial_planes, bedding):
     """A point on the fold's hinge, from the data: the mean axial-plane normal
     gives the direction across the fold; the bedding normals lean one way on
@@ -77,11 +96,11 @@ def hinge(axial_planes, bedding):
     over (the cut along that direction that misplaces the fewest planes).
     Returns (point, planes misplaced by that cut, bedding planes used), or
     None when every plane leans the same way (no hinge in the data)."""
-    n = np.asarray(axial_planes[["nx", "ny", "nz"]].to_numpy(dtype=float))
-    across = n.mean(axis=0)
-    across /= np.linalg.norm(across)
+    across, _ = axial_normals(axial_planes)
     xyz = bedding[["X", "Y", "Z"]].to_numpy(dtype=float)
-    lean = np.sign(bedding[["nx", "ny", "nz"]].to_numpy(dtype=float) @ across)
+    normals = bedding[["nx", "ny", "nz"]].to_numpy(dtype=float)
+    normals = normals * np.where(normals[:, 2] < 0, -1.0, 1.0)[:, None]      # up: younger upward, one sense
+    lean = np.sign(normals @ across)
     if len(set(lean[lean != 0])) < 2:
         return None
     s = xyz @ across
@@ -120,13 +139,16 @@ def build_frame(lines, axial_planes, bedding, box, nelements=20_000):
         return None
     point, misplaced, _ = found
     from LoopStructural import GeologicalModel
+
     from .build import _quiet
     lo, hi = box
     ap = axial_planes
+    _, normals = axial_normals(ap)                 # one sense for every axial-plane gradient
     vec = up_plunge([line["vector"] for line in lines])
     xyz = np.array([[line["X"], line["Y"], line["Z"]] for line in lines], dtype=float)
     data = pd.concat([
-        pd.DataFrame({"X": ap["X"], "Y": ap["Y"], "Z": ap["Z"], "gx": ap["nx"], "gy": ap["ny"], "gz": ap["nz"],
+        pd.DataFrame({"X": ap["X"].to_numpy(), "Y": ap["Y"].to_numpy(), "Z": ap["Z"].to_numpy(),
+                      "gx": normals[:, 0], "gy": normals[:, 1], "gz": normals[:, 2],
                       "coord": 0, "feature_name": "fold_frame"}),
         pd.DataFrame({"X": [point[0]], "Y": [point[1]], "Z": [point[2]], "val": [0.0], "coord": [0],
                       "feature_name": ["fold_frame"]}),
@@ -165,11 +187,11 @@ def fold_report(data, box, *, axial_types=("AP",), bedding_types=("BD",), neleme
             pi, eig = pi_axis(bed[["nx", "ny", "nz"]].to_numpy(dtype=float))
             entry["pi_axis"] = trend_plunge(pi)
             entry["axis_vs_pi"] = round(angle(axis, pi), 1)
-            entry["bedding_planes"] = int(len(bed))
+            entry["bedding_planes"] = len(bed)
             # A cylindrical fold: the normals girdle (smallest eigenvalue near 0).
             entry["cylindricity"] = round(1.0 - float(eig[0]) / max(float(eig[1]), 1e-12), 3)
         built = build_frame(lines, axial, bed, box, nelements=nelements)
-        entry["axial_planes"] = int(len(axial))
+        entry["axial_planes"] = len(axial)
         entry["frame"] = frame = built[0] if built else None
         if built is None:
             entry["note"] = ("no fold frame: it needs axial-plane measurements and bedding that turns over "

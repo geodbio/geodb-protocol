@@ -68,13 +68,13 @@ def describe(data):
     xy = np.array([e[:2] for e in tops["xyz"]]) if len(tops) else np.zeros((0, 2))
     folds = data.rows.get("folds") or []
     return {
-        "contacts": int(len(contacts)),
+        "contacts": len(contacts),
         "units": int(contacts["name"].nunique()) if len(contacts) else 0,
         "holes": int(contacts["hole"].nunique()) if len(contacts) else 0,
         "faults": len(data.faults()),
         "folds": len(folds),
         "fold_axis_lines": sum(len(f.get("lines") or []) for f in folds),
-        "orientations": int(len(data.table("contact_orientations"))),
+        "orientations": len(data.table("contact_orientations")),
         "hole_spacing": hole_spacing(xy),
     }
 

@@ -25,6 +25,7 @@ class Grid:
     labels: np.ndarray        # (nx, ny, nz): index into ``names``; ABOVE_GROUND above the surface
     names: list
     blocks: np.ndarray | None = None   # fault-block label per cell (object), None when no faults
+    no_value: np.ndarray | None = None  # cells the engine gave no value (taken as the basement)
 
     @property
     def cell_volume(self):
@@ -42,6 +43,21 @@ class Grid:
     def modelled_volume(self):
         return float(np.count_nonzero(self.labels != ABOVE_GROUND) * self.cell_volume)
 
+    def no_value_misplaced(self):
+        """(cells with no value, of them those NOT under the basement or the unit
+        just above it): a cell the engine gave no value is taken as the basement,
+        which is right below the lowest base and wrong inside the sequence (a
+        hole in the field, e.g. where a fault restores a point off the support)."""
+        if self.no_value is None:
+            return 0, 0
+        allowed = {len(self.names) - 1, len(self.names) - 2}
+        above = np.full(self.labels.shape, -3, dtype=np.int16)
+        above[:, :, :-1] = self.labels[:, :, 1:]
+        above_no_value = np.zeros(self.labels.shape, dtype=bool)
+        above_no_value[:, :, :-1] = self.no_value[:, :, 1:]
+        ok = np.isin(above, list(allowed) + [ABOVE_GROUND, -3]) | above_no_value
+        return int(self.no_value.sum()), int((self.no_value & ~ok).sum())
+
     def unlabelled(self):
         """Cells below the ground that no unit claims (must be 0)."""
         return int(np.count_nonzero(self.labels == -1))
@@ -58,16 +74,18 @@ def label_grid(model, cell=None, *, ground=True, chunk=200_000):
     grid = Grid(origin=origin, cell=cell, shape=shape, labels=np.zeros(shape, dtype=np.int16), names=model.order)
     pts = grid.centres()
     labels = np.empty(len(pts), dtype=np.int16)
+    no_value = np.zeros(len(pts), dtype=bool)
     blocks = np.empty(len(pts), dtype=object) if model.faults else None
     for start in range(0, len(pts), chunk):
         part = pts[start:start + chunk]
-        labels[start:start + chunk] = model.unit_index(part)
+        labels[start:start + chunk], no_value[start:start + chunk] = model.unit_index_and_no_value(part)
         if blocks is not None:
             blocks[start:start + chunk] = model.block_at(part)
     if ground and model.surface is not None:
         surface = model.surface(pts[:, 0], pts[:, 1])
         labels[pts[:, 2] > surface] = ABOVE_GROUND
     grid.labels = labels.reshape(shape)
+    grid.no_value = (no_value & (labels != ABOVE_GROUND)).reshape(shape)
     if blocks is not None:
         grid.blocks = blocks.reshape(shape)
     return grid
@@ -112,4 +130,4 @@ def drop_speckle(vertices, faces, smallest):
     used = np.unique(faces)
     remap = np.full(len(vertices), -1, dtype=np.int64)
     remap[used] = np.arange(len(used))
-    return vertices[used], remap[faces], pieces, int(len(keep))
+    return vertices[used], remap[faces], pieces, len(keep)

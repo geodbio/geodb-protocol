@@ -92,8 +92,14 @@ class Model:
 
     def unit_index(self, points):
         """Index into ``order`` of the unit at each point (-1 outside the box)."""
+        return self.unit_index_and_no_value(points)[0]
+
+    def unit_index_and_no_value(self, points):
+        """(unit index, no-value mask): the engine gives NO value (NaN) below the
+        lowest base, so a point without one is taken as the basement; the mask
+        says which, so a check can tell a basement from a hole in the field."""
         pts = np.asarray(points, dtype=float)
-        value = self.scalar(pts)
+        value = np.asarray(self.scalar(pts), dtype=float)
         lo, hi = self.box
         inside = np.all((pts >= lo) & (pts <= hi), axis=1)
         out = np.full(len(pts), len(self.order) - 1, dtype=int)   # below every base = the basement
@@ -101,7 +107,7 @@ class Model:
             low, high = self.column[unit]
             out[(value >= low) & (value < high)] = i
         out[~inside] = -1
-        return out
+        return out, ~np.isfinite(value) & inside
 
     def unit_at(self, points):
         idx = self.unit_index(points)
@@ -111,7 +117,7 @@ class Model:
     def fault_frame(self, name):
         """The field whose zero is the fault surface (the fault frame's first
         coordinate), from the model or, for a surface-only fault, its own."""
-        return (self.surfaces[name] if name in self.surfaces else self.engine)[name][0]
+        return self.surfaces.get(name, self.engine)[name][0]
 
     def fault_value(self, name, points):
         """The fault's field at the points; NaN where the fault does not reach
@@ -175,10 +181,17 @@ def conformable_contacts(data, order):
             used.append({**record, "name": unit_above})
         else:
             why = ("no unit logged below it" if unit_below is None else
+                   "the same unit above and below it (a logging break, not a contact)"
+                   if unit_below == unit_above else
                    "the units across it are not next to each other in the order (a fault, an unconformity "
                    "or a logging question)" if rank.get(unit_below, -1) > rank[unit_above] else
                    "an older unit above a younger one (overturned, faulted or mis-logged)")
             skipped.append({**record, "why": why})
+    if "xyz_status" in contacts:
+        for _, row in contacts[(contacts["xyz_status"] != "ok") & (contacts["side"] == "footwall")].iterrows():
+            skipped.append({"hole": row["hole"], "depth": float(row["depth"]), "X": None, "Y": None, "Z": None,
+                            "above": row["name"], "below": None,
+                            "why": f"not placed in 3D ({row['xyz_status']}): left out of the interpolation"})
     return pd.DataFrame(used), skipped
 
 
@@ -220,6 +233,8 @@ def estimate_thicknesses(data, order, orientations):
             base = later.sort_values("depth").iloc[0]
             a = np.array([top["X"], top["Y"], top["Z"]], dtype=float)
             b = np.array([base["X"], base["Y"], base["Z"]], dtype=float)
+            if not (np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
+                continue                      # a contact not placed in 3D (no trace, no elevation)
             if len(where):
                 _, near = tree.query((a + b) / 2, k=min(5, len(where)))
                 n = normals[np.atleast_1d(near)].mean(axis=0)
@@ -381,8 +396,13 @@ def model_box(data, padding):
             parts.append(table[["X", "Y", "Z"]].to_numpy(dtype=float))
     ends = data.table("open_ends")
     if len(ends):
-        parts.append(np.array([e for e in ends["xyz"] if e is not None], dtype=float))
+        parts.append(np.array([e for e in ends["xyz"] if e is not None and None not in e], dtype=float)
+                     .reshape(-1, 3))
     pts = np.vstack(parts)
+    pts = pts[np.all(np.isfinite(pts), axis=1)]       # rows not placed in 3D (no trace, no elevation) are left out
+    if not len(pts):
+        raise ModelInputError("No contact, orientation or fault point is placed in 3D (every row lacks a trace "
+                              "or an elevation): desurvey the holes first.")
     lo, hi = pts.min(axis=0) - padding, pts.max(axis=0) + padding
     return lo, hi
 
@@ -517,13 +537,28 @@ def build(data, order, *, thicknesses=None, displacements=None, bedding_types=("
             "effect": "the units are offset across it by that amount" if fault.used else
                       "units are not offset across it; contacts across it are scored by the checks"})
     if edges:
-        decisions.append({
-            "choice": "fault relations: " + ", ".join(
-                f"{b} abuts {a} on its {'positive' if sides[(a, b)] else 'negative'} side" for a, b in edges),
-            "alternatives": ["faults that cross each other"],
-            "reason": "the abutting relations recorded on the project's features; the side is the one the younger "
-                      "fault's own locations and intercepts lie on",
-            "effect": "the younger fault stops at the older one"})
+        from .checks import joined
+        applied = [(a, b) for a, b in edges if (a in offset_names) == (b in offset_names) or b not in offset_names]
+        not_applied = [(a, b) for a, b in edges if (a, b) not in applied]
+        side = {e: "positive" if sides[e] else "negative" for e in edges}
+        if applied:
+            decisions.append({
+                "choice": joined([f"{b} abuts {a} on its {side[(a, b)]} side" for a, b in applied], 1000,
+                                 lead="fault relations applied: ", more="in the run log"),
+                "alternatives": ["faults that cross each other"],
+                "reason": "the abutting relations recorded on the project's features; the side is the one the "
+                          "younger fault's own locations and intercepts lie on",
+                "effect": "the younger fault stops at the older one"})
+        if not_applied:
+            decisions.append({
+                "choice": joined([f"{b} abuts {a} (recorded), NOT applied" for a, b in not_applied], 1000,
+                                 lead="fault relations not applied: ", more="in the run log"),
+                "alternatives": ["a displacement the user states for the older fault, which applies the relation"],
+                "reason": "the older fault has no stated displacement, so it is a surface outside the engine and the "
+                          "engine cannot stop the younger fault at it",
+                "effect": "the younger fault offsets the units on both sides of the older one, across the whole "
+                          "model; contacts there are scored by the checks"})
+
     decisions.append({
         "choice": f"LoopStructural FDI, support of {nelements:,} elements, model box padded {padding:.1f} "
                   "beyond the data",
@@ -534,7 +569,7 @@ def build(data, order, *, thicknesses=None, displacements=None, bedding_types=("
     return Model(engine=engine, surfaces=surfaces, sides=sides, order=order, column=column, faults=faults,
                  box=(lo, hi), thicknesses=thick,
                  thickness_evidence=evidence, decisions=decisions, contacts_used=contacts, skipped_contacts=skipped,
-                 orientations_used=int(len(orientations)), surface=surface, nelements=int(nelements),
+                 orientations_used=len(orientations), surface=surface, nelements=int(nelements),
                  seconds=seconds, peak_memory_mb=peak,
                  settings={"order": order, "thicknesses": given, "displacements": dict(displacements or {}),
                            "bedding_types": list(bedding_types), "value_sources": value_sources,

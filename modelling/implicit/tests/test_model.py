@@ -3,9 +3,9 @@ the honesty rules: never a displacement made up, never "every contact"."""
 
 import numpy as np
 import pytest
+from conftest import ORDER
 
 from geodb_implicit import build, checks, filing, partition
-from conftest import ORDER
 
 
 def test_the_order_is_the_users_and_a_missing_unit_is_refused(data):
@@ -20,7 +20,7 @@ def test_a_fault_with_no_stated_displacement_is_a_surface_with_no_offset(model):
     assert by_name["F3"].stated is None and by_name["F3"].used == 0
     assert by_name["F3"].source.startswith("not stated")
     assert "F3" in model.surfaces                                          # built alone, cutting nothing
-    check, table = checks.displacement_used_vs_stated(model)
+    check, _table = checks.displacement_used_vs_stated(model)
     assert check["pass"] and "F3 NOT STATED" in check["detail"]
     assert any("F3" in d["choice"] and "NO offset" in d["choice"] for d in model.decisions)
 
