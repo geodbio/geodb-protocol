@@ -13,7 +13,6 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 import pytest
-
 from geodb_implicit import build, ensemble, filing, inputs
 from geodb_implicit.partition import ABOVE_GROUND, Grid
 
@@ -66,6 +65,15 @@ def test_the_users_ranges_are_logged_as_theirs_and_checked(data):
         ensemble.plan(data, displacement_ranges={"F1": (50, 30)})
     with pytest.raises(build.ModelInputError, match="contact_tolerance"):
         ensemble.plan(data, contact_tolerance=-1)
+
+
+def test_a_range_with_no_width_is_held_fixed_and_cannot_make_an_ensemble(data, answer):
+    # Review 2026-12-13, finding 7.
+    with pytest.raises(build.ModelInputError, match="Nothing can vary"):
+        ensemble.plan(data, displacement_ranges={"F1": (40, 40)}, dip_ranges={"F2": (60, 60)})
+    spread = ensemble.plan(_with_ranges(answer, {"F1": (40.0, 40.0)}), displacement_ranges={"F2": (15, 35)})
+    f1 = {f.name: f for f in spread.faults}["F1"]
+    assert f1.displacement is None and "has no width" in f1.displacement_from
 
 
 # --------------------------------------------------------------------------- #
@@ -232,6 +240,8 @@ def test_the_run_files_are_parquet_with_every_realisation_and_draw(toy):
     labels = pq.read_table(io.BytesIO(files["realisations.parquet"])).to_pandas()
     assert [c for c in labels if c.startswith("r")] == [f"r{i:03d}" for i in range(12)]
     draws = pq.read_table(io.BytesIO(files["realisation_draws.parquet"])).to_pandas()
+    assert "seconds" not in draws and "peak_memory_mb" not in draws        # review finding 5: deterministic bytes
+    assert ensemble.run_files(result) == files
     assert set(draws["what"]) >= {"F1 displacement", "check contacts_right_side"}
     assert draws[draws["what"] == "F1 displacement"]["value"].between(30, 50).all()
 
@@ -318,6 +328,36 @@ def test_the_manifest_names_the_default_member_as_the_mesh(tmp_path, data):
     assert roles[0] == ("mesh", "u_P50.glb")
     assert ("member", "u_P90.glb") in roles and ("table", "realisations.parquet") in roles
     assert manifest["title"] == "U (ensemble)"
+
+
+def test_a_proposed_rebuild_is_an_outcome_not_a_stop(tmp_path):
+    # Review 2026-12-13, finding 2: the dry run of a governed rebuild warns version_proposed.
+    class Proposing(_Client):
+        def write(self, model, rows, intent, project=None, dry_run=False, idempotency_key=None):
+            if not dry_run:
+                self.writes.append((model, intent, copy.deepcopy(rows[0])))
+            return _Result(rows=[{"status": "updated", "id": 7, "warnings": [{"code": "version_proposed"}]}])
+    outputs = _member_output(tmp_path)
+    gx = Proposing()
+    result = filing.file(gx, 1, str(tmp_path), outputs, {"U": {"outputs": []}}, recipe_name="r.py", recipe_text="x",
+                         log_text="", method="m", token="t", plan={"U": {"name": "U (ensemble)", "layer": 42,
+                                                                         "ambiguous": []}})
+    assert result["filed"] is True and result["layers"]["U"]["proposed"] is True
+    path = tmp_path / "p.parquet"
+    path.write_bytes(b"PAR1")
+    blocks = filing.file_block_model(gx, 1, str(path), {"outputs": []}, plan={"name": "P", "layer": 3,
+                                                                                 "ambiguous": []},
+                                     method="m", read_options={}, recipe_name="r", recipe_text="x", log_text="",
+                                     token="t")
+    assert blocks["filed"] is True and blocks["proposed"] is True
+
+
+def test_units_whose_names_slug_alike_keep_apart_files():
+    solid = {"vertices": np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float),
+             "faces": np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]), "volume": 1 / 6, "closed": True}
+    shells = {u: {"members": {"P50": solid}, "notes": []} for u in ("A-1", "A 1")}
+    outputs = filing.ensemble_outputs(shells, ["A-1", "A 1"])
+    assert outputs["A-1"]["file"] != outputs["A 1"]["file"]
 
 
 def test_the_block_model_is_dry_run_then_filed_with_its_run(tmp_path):

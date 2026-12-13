@@ -187,6 +187,9 @@ def main(argv):
     missing = [k for k in ('project', 'order') if not p[k]]
     if missing:
         raise SystemExit(f'Set {", ".join(missing)} in the parameters file (the order is the user\'s: ask them).')
+    if isinstance(p['seed'], bool) or not isinstance(p['seed'], int):
+        raise SystemExit('Set "seed" to a whole number: the confirmed re-run must rebuild the very ensemble the user '
+                         'was shown.')
     with open(os.path.abspath(__file__), encoding='utf-8') as handle:
         recipe = handle.read()
     recipe_name = os.path.basename(__file__)
@@ -387,13 +390,26 @@ def main(argv):
                                          method=method, read_options=read_options, recipe_name=recipe_name,
                                          recipe_text=recipe, log_text='\n'.join(LOG), token=token, state_file=STATE,
                                          accept_warnings=options['accept_warnings'])
-    proposed = [u for u, row in (filed.get('layers') or {}).items() if row.get('proposed')]
-    if blocks and blocks.get('proposed'):
-        proposed.append(BLOCK_NAME)
-    note = ('filed as the current version of each object; the previous version is kept and can be reverted in '
-            'geoDB 3D' if not proposed else
-            f'PROPOSED, not drawn yet: {", ".join(proposed)}. This project requires a person with edit rights to '
-            'approve a rebuilt model in geoDB 3D; tell the user it is waiting for them')
+    layers = filed.get('layers') or {}
+    proposed = [u for u, row in layers.items() if row.get('proposed')]
+    current = [u for u in layers if u not in proposed]
+    if blocks and blocks.get('filed'):
+        (proposed if blocks.get('proposed') else current).append(BLOCK_NAME)
+    stopped = {**(filed.get('stopped') or {}), **({BLOCK_NAME: blocks['stopped']} if blocks and blocks.get('stopped')
+                                                  else {})}
+    parts = []
+    if current:
+        parts.append(f'drawn now (the current version; a rebuild keeps the previous one, which anyone with edit '
+                     f'rights can revert to in geoDB 3D): {", ".join(current)}')
+    if proposed:
+        parts.append(f'PROPOSED, not drawn yet: {", ".join(proposed)}. This project requires a person with edit '
+                     'rights to approve a rebuilt model in geoDB 3D; tell the user it is waiting for them')
+    if stopped:
+        parts.append(f'NOT filed: {", ".join(stopped)} (see "stopped": a refusal, or a warning the user has not '
+                     'accepted; nothing was guessed)')
+    if not parts:
+        parts.append('nothing was filed')
+    note = '; '.join(parts)
     sys.stdout.write(json.dumps({**summary, **filed, 'block_model_filed': blocks, 'governance': note},
                                 indent=2, default=str) + '\n')
 

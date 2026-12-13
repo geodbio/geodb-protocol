@@ -211,12 +211,15 @@ def ensemble_outputs(shells, order, colours=None, preferred="P50"):
     named for both, e.g. "P90 = P50"), its default member (the one holding
     ``preferred``), the notes, and a ``sha256`` over all its members. A unit
     with one distinct mesh files as one mesh (``members`` empty) and says so."""
-    out = {}
+    out, stems = {}, set()
     for i, unit in enumerate(order):
         found = shells.get(unit)
         if not found:
             continue
         stem = slug(unit)
+        if stem in stems:                 # two units whose names slug alike keep apart files
+            stem = f"{stem}_{i + 1}"
+        stems.add(stem)
         color = list((colours or {}).get(unit) or PALETTE[i % len(PALETTE)])
         by_hash, names = {}, {}
         for name, solid in found["members"].items():
@@ -327,6 +330,12 @@ def _upload(gx, project, path, category, state, dry_run=False):
                            f"{refused.get('remedy') or refused.get('detail')}")
     state[key] = result.id
     return result.id, result
+
+
+#: Warnings that are an outcome to report, never a reason to stop: a rebuild of an
+#: existing object on a project that requires approval is kept PROPOSED (not drawn)
+#: until a person approves it (geoDB's governed versions, modelling Phase 8).
+EXPECTED_WARNINGS = frozenset({"version_proposed"})
 
 
 def _warnings(result):
@@ -457,7 +466,7 @@ def file(gx, project, folder, outputs, manifests, *, recipe_name, recipe_text, l
             stopped[unit] = {"refused": [{"reason_code": r.get("reason_code"), "remedy": r.get("remedy"),
                                           "detail": r.get("detail")} for r in checked.refused]}
             continue
-        warnings = [w for w in _warnings(checked) if w not in accept_warnings]
+        warnings = [w for w in _warnings(checked) if w not in accept_warnings and w not in EXPECTED_WARNINGS]
         if warnings:
             stopped[unit] = {"warnings": warnings}
     if stopped:
@@ -534,7 +543,7 @@ def file_block_model(gx, project, path, manifest, *, plan, method, read_options,
     if checked.refused:
         return {"filed": False, "stopped": {"refused": [{"reason_code": r.get("reason_code"), "remedy": r.get("remedy"),
                                                          "detail": r.get("detail")} for r in checked.refused]}}
-    warnings = [w for w in _warnings(checked) if w not in accept_warnings]
+    warnings = [w for w in _warnings(checked) if w not in accept_warnings and w not in EXPECTED_WARNINGS]
     if warnings:
         return {"filed": False, "stopped": {"warnings": warnings}}
     key = sha256(f"geodb-implicit:{token}:block-model".encode())[:32]

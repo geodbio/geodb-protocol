@@ -169,12 +169,14 @@ def plan(data, *, displacement_ranges=None, dip_ranges=None, contact_tolerance=N
     for name in names:
         props = stated.get(name) or {}
         low, high = props.get("displacement_min"), props.get("displacement_max")
+        displacement = None
         if name in displacement_ranges:
             displacement, d_from = displacement_ranges[name], "the user's range"
         elif low is not None and high is not None:
             displacement, d_from = _range((low, high)), "the project's stated range"
-        else:
-            displacement = None
+        if displacement and displacement[0] == displacement[1]:      # a range with no width is one value
+            displacement, d_from = None, f"held fixed at {displacement[0]:g}: {d_from} has no width"
+        elif not displacement:
             value = props.get("displacement")
             given = (displacements or {}).get(name)
             d_from = (f"held fixed at the user's displacement {abs(float(given)):g}: no range is stated"
@@ -192,6 +194,8 @@ def plan(data, *, displacement_ranges=None, dip_ranges=None, contact_tolerance=N
                 raise ModelInputError(f"A dip range is given for {name}, which has no measured orientation to "
                                       "turn: give it orientations first, or leave its dip fixed.")
             dip, dip_from = dip_ranges[name], "the user's range"
+            if dip[0] == dip[1]:
+                dip, dip_from = None, f"held fixed: the user's dip range {dip[0]:g} to {dip[1]:g} has no width"
         else:
             dip, dip_from = None, "held fixed as measured: the project states no dip range"
         faults.append(FaultSpread(name=name, displacement=displacement, displacement_from=d_from, dip=dip,
@@ -574,11 +578,12 @@ def realisations_frame(result):
 
 def samples_frame(result):
     """One row per draw and per check of each realisation (its seed, what was
-    drawn, the share of logged contacts on the right side, time, memory)."""
+    drawn, the share of logged contacts on the right side). Deterministic for a seed."""
     rows = []
     for r in result.realisations:
-        base = {"realisation": r.index, "seed": r.seed, "seconds": round(r.seconds, 2),
-                "peak_memory_mb": round(r.peak_memory_mb, 1), "error": r.error}
+        # Time and memory differ run to run: they go to the run log, never into this
+        # file, so a confirmed re-run files the very bytes the user was shown.
+        base = {"realisation": r.index, "seed": r.seed, "error": r.error}
         for draw in r.draws:
             rows.append({**base, "what": draw["what"], "value": float(draw["value"]), "source": draw["source"],
                          "passed": None})
@@ -639,7 +644,7 @@ def summary_checks(result, shell_outputs=None):
                                  lead=f"{within} draws, all inside their ranges. Per fault: " if not outside else
                                  "outside their range: " + ", ".join(outside[:10]) + ". Per fault: ",
                                  tail=(f". Held fixed in every realisation (nothing about them sampled): "
-                                       f"{', '.join(fixed)}" if fixed else ""))})
+                                       f"{joined(fixed, 250, more='in the decisions')}" if fixed else ""))})
     stack = np.stack([np.nan_to_num(p, nan=0.0) for p in result.probability.values()])
     below = np.isfinite(result.entropy)
     sums = stack.sum(axis=0)[below]
