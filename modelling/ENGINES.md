@@ -158,6 +158,46 @@ The folded foliation follows the fold better, and it cannot carry the
 faults' throw. So the package builds the units with FDI and the faults,
 and uses the frame as the check (`fold_frame_vs_model`).
 
+## Geometric ensembles (2026-12-13)
+
+`geodb-implicit` 0.2.0 `ensemble.run` on the same SIMULATED Kestrel set:
+F1's throw drawn from 30 to 50 m and F2's from 15 to 35 m (the ranges the
+user gives in the drive; the project states none), F3 and every dip held
+fixed, seed 11, labelled on a 20 m grid (98,208 cells). Each realisation is
+one full LoopStructural build, so an ensemble costs about n times one model.
+Same packages as above (LoopStructural 1.12.0, numpy 2.5.5, scipy 1.18.1,
+scikit-image 0.26.0); dev VM, 4 CPUs, under `MemoryMax=6G CPUQuota=150%`,
+one process per row.
+
+| configuration | built / failed | seconds per realisation | total | P10/P50/P90 shells, probability + entropy table | peak memory (Python, per realisation) | peak RSS (process) |
+|---|---|---|---|---|---|---|
+| 5 realisations, 30k elements | 5 / 0 | 42, 41, 68, 53, 93 (median 53) | 298 s | 0.7 s | 0.16 GB | 0.73 GB |
+| 3 realisations, 60k elements | 3 / 0 | 137, 88, 76 (median 88) | 301 s | under 1 s | 0.30 GB | 0.78 GB |
+
+What it means:
+
+- **Plan on one to two minutes per realisation** on a shared 4-CPU machine
+  (load rose from 1 to 5 during the 30k run as other work started; the
+  spread between realisations is mostly that). 20 realisations (the
+  package default `n`) at 30k is roughly 15 to 30 minutes: say so before
+  running, or start with fewer.
+- **Memory does not grow with n:** each realisation's model is dropped
+  after labelling; the process held under 0.8 GB at both sizes. Only the
+  label array grows (n x cells, small at 20 m).
+- **The aggregation is free:** shells, probabilities and entropy from the
+  labels took under a second.
+- **30k elements is enough here** (the faulted-model table above: more
+  elements bought nothing past 30k), and it halves the time.
+- The package test `tests/test_ensemble_engine.py` (3 realisations, 20k
+  elements, 40 m cell) passed in 81 s, peak RSS 0.54 GB.
+
+Re-measure (with `geodb-implicit` and LoopStructural installed):
+
+    python benchmark/measure_ensemble.py implicit/tests/data 5 30000 20 out.json
+
+It reads the simulated `kestrel_inputs.json.gz` and records seconds and peak
+memory per realisation, as `realisation_draws` logs them.
+
 ## Version-specific traps
 
 | package | version | trap |

@@ -189,6 +189,9 @@ def displacement_used_vs_stated(model):
     for t in table:
         if t["source"] == "stated":
             parts.append(f"{t['fault']} stated {t['stated']:g}, used {t['used']:g}")
+        elif t["source"].startswith("sampled"):
+            parts.append(f"{t['fault']} " + ("not stated" if t["stated"] is None else f"stated {t['stated']:g}")
+                         + f", used {t['used']:g} {t['source']}")
         elif t["source"] == "given by the user":
             parts.append(f"{t['fault']} " + ("not stated" if t["stated"] is None else f"stated {t['stated']:g}")
                          + f", used {t['used']:g} given by the user")

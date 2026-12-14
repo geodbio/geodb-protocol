@@ -31,6 +31,12 @@ model = build.build(data, order=["youngest", "...", "basement"])   # the ORDER I
 grid = partition.label_grid(model)                   # every cell in exactly one unit
 solids = partition.unit_solids(grid)                 # one closed solid per unit
 found, tables = checks.run_all(model, grid, data, solids)
+
+# 0.2.0: how sure is it? N realisations within the STATED ranges only
+spread = ensemble.plan(data)                         # what varies, what is held fixed, and why
+result = ensemble.run(data, order, spread, n=20, seed=7)
+shells = ensemble.shells(result)                     # P90 / P50 / P10 solid of each unit
+table, read_options = ensemble.block_table(result, data.frame)   # prob_<unit>, entropy, most_likely per block
 ```
 
 | module | what |
@@ -41,7 +47,8 @@ found, tables = checks.run_all(model, grid, data, solids)
 | `partition` | the model as a partition of the volume, cut at the ground between the collars; one solid per unit |
 | `checks` | contacts on the right side per fault block, fault-trace misfit, displacement used vs stated, volume partition, the fold axis, the list of every contact the model gets wrong |
 | `folds` | the measured fold axis, the bedding's pi-axis, a fold frame from the fold-axis lines and axial planes, and its check against the model |
-| `filing` | one `MeshLayer` (kind `solid`) per unit with its run (manifest, recipe, log, `decisions`), the snapshot and the wrong-contacts table uploaded once; a new run is the next version of each layer |
+| `ensemble` | geometric ensembles: fault displacement drawn within each fault's STATED range (or the user's), dip and contact positions only within ranges the user gives; N realisations from one seed on one box and grid, each checked against the logged data; per-cell probability of each unit, normalised entropy, P90 / P50 / P10 shells, the block table and the realisations as Parquet |
+| `filing` | one `MeshLayer` (kind `solid`) per unit with its run (manifest, recipe, log, `decisions`), the snapshot and the wrong-contacts table uploaded once; a new run is the next version of each layer. An ensemble files ONE object per unit whose members are its P90 / P50 / P10 shells (P50 drawn by default) and one `BlockModel` of the per-block probabilities; a rebuild may land as PROPOSED where the project requires approval, and is reported so |
 
 ## Honesty rules (kept by the code)
 
@@ -54,13 +61,22 @@ found, tables = checks.run_all(model, grid, data, solids)
   fault block and list every one the model gets wrong.
 - **The stratigraphic order is the user's.** geoDB stores none; the package
   refuses to guess.
+- **An ensemble samples only a stated range.** A fault with no range keeps
+  its displacement and dip in every realisation, and the run says it is held
+  fixed (no spread is invented). The project stores no dip range, so dip
+  varies only within a range the user gives. With nothing to vary the
+  ensemble refuses rather than file one model N times. P90 / P50 / P10 are
+  the cells where a unit lies in at least 90 / 50 / 10 percent of the
+  realisations (P90 the smallest, surest shell).
 - **Nothing is written before the user's yes.** `filing.prepare` runs the
   server's dry runs; `filing.file` dry-runs each layer write again and stops at
   any refusal or warning the user has not accepted.
 
 ## The recipes
 
-`recipes/faulted_model.py` (the whole model, filed) and `recipes/fold_frame.py`
+`recipes/faulted_model.py` (the whole model, filed), `recipes/ensemble.py`
+(the geometric ensemble, filed as one multi-member object per unit plus a
+probability block model) and `recipes/fold_frame.py`
 (the fold from its fold-axis data, filed as a validation run) in the
 geodb-protocol `modelling/` folder use this package. Each one is pinned
 (PEP 723) and re-runs offline from its snapshot. `ENGINES.md`, section "Faulted

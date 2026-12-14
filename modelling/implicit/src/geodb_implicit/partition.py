@@ -96,21 +96,31 @@ def unit_solids(grid, smallest=50):
     surface (marching cubes on the unit's indicator, padded so it closes at
     the model box). Pieces under ``smallest`` triangles are dropped (and
     counted in ``dropped``)."""
-    from skimage import measure
     out = {}
     for i, name in enumerate(grid.names):
-        mask = (grid.labels == i).astype(np.float32)
-        if not mask.any():
-            continue
-        padded = np.pad(mask, 1, mode="constant", constant_values=0.0)
-        vertices, faces, _n, _v = measure.marching_cubes(padded, level=0.5, spacing=(grid.cell,) * 3)
-        vertices = vertices + (grid.origin - grid.cell)
-        faces = faces.astype(np.int64)
-        vertices, faces, pieces, kept = drop_speckle(vertices, faces, smallest)
-        faces, volume = outward(vertices, faces)
-        out[name] = {"vertices": vertices, "faces": faces, "volume": volume, "pieces": pieces, "kept": kept,
-                     "closed": closed(faces)}
+        solid = mask_solid(grid, grid.labels == i, smallest)
+        if solid is not None:
+            out[name] = solid
     return out
+
+
+def mask_solid(grid, mask, smallest=50):
+    """One closed surface around the cells of ``mask`` (a boolean array of the
+    grid's shape), or None when no cell is in it: marching cubes on the
+    indicator, padded so it closes at the model box; pieces under
+    ``smallest`` triangles dropped. ``{vertices, faces, volume, pieces, kept, closed}``."""
+    from skimage import measure
+    mask = np.asarray(mask, dtype=np.float32)
+    if not mask.any():
+        return None
+    padded = np.pad(mask, 1, mode="constant", constant_values=0.0)
+    vertices, faces, _n, _v = measure.marching_cubes(padded, level=0.5, spacing=(grid.cell,) * 3)
+    vertices = vertices + (grid.origin - grid.cell)
+    faces = faces.astype(np.int64)
+    vertices, faces, pieces, kept = drop_speckle(vertices, faces, smallest)
+    faces, volume = outward(vertices, faces)
+    return {"vertices": vertices, "faces": faces, "volume": volume, "pieces": pieces, "kept": kept,
+            "closed": closed(faces)}
 
 
 def drop_speckle(vertices, faces, smallest):
