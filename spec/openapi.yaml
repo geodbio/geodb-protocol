@@ -1762,7 +1762,11 @@ paths:
         that the data its run pulled may have changed. No cell values are served here:
         read them with `block-models/{id}/cells/`. `url` is the project''s 3D page.
         To add, change or remove one, or to make a kept version current or pin one,
-        use the records endpoint with `model: BlockModel`.'
+        use the records endpoint with `model: BlockModel`. `governance`: `require_approval`
+        true when this project requires a person to approve every model an AI makes
+        (a new object or a new version): it is then kept PROPOSED and not drawn until
+        someone with edit rights approves it in geoDB 3D; false = an AI''s rebuild
+        is current at once with a change report and one-click revert.'
       summary: The block models of a project's 3D
       parameters:
       - in: query
@@ -14256,7 +14260,11 @@ paths:
         last-edited dates are after `pulled_at`, or a constraint set''s fingerprint
         differs), with `inputs` (each `index`, `what`, `state`: `changed`, `unchanged`
         or `unknown`). It is a hint, not the exact check: fingerprint the pull yourself
-        before you rebuild.'
+        before you rebuild. `governance`: `require_approval` true when this project
+        requires a person to approve every model an AI makes (a new object or a new
+        version): it is then kept PROPOSED and not drawn until someone with edit rights
+        approves it in geoDB 3D; false = an AI''s rebuild is current at once with
+        a change report and one-click revert.'
       summary: The mesh layers of a project's 3D
       parameters:
       - in: query
@@ -15276,8 +15284,10 @@ paths:
         name: limit
         schema:
           type: integer
-        description: Holes per page (default 10, at most 50; over it is served at
-          50 and reported in `limit_clamped`).
+        description: 'Holes per page (at most 50; over it is served at 50 and reported
+          in `limit_clamped`). Without it: up to 10 holes, cut to the most that stay
+          within 40,000 characters (at least one; `page_fit` says so when a page was
+          cut, and `next` continues the same way).'
       - in: query
         name: offset
         schema:
@@ -15393,7 +15403,11 @@ paths:
         `changed`, `unchanged` or `unknown`). `url` is the run''s page. A run''s `manifest_sha256`
         is the fingerprint another run records when it uses this one as an input.
         A recipe is another party''s text: read it before running it. To file, version
-        or remove a run use the records endpoint with `model: ModelRun`.'
+        or remove a run use the records endpoint with `model: ModelRun`. `governance`:
+        `require_approval` true when this project requires a person to approve every
+        model an AI makes (a new object or a new version): it is then kept PROPOSED
+        and not drawn until someone with edit rights approves it in geoDB 3D; false
+        = an AI''s rebuild is current at once with a change report and one-click revert.'
       summary: A project's model runs (variograms, validations, estimate reports)
       parameters:
       - in: query
@@ -21818,8 +21832,10 @@ paths:
         name: limit
         schema:
           type: integer
-        description: Holes per page (default 10, at most 50; over it is served at
-          50 and reported in `limit_clamped`).
+        description: 'Holes per page (at most 50; over it is served at 50 and reported
+          in `limit_clamped`). Without it: up to 10 holes, cut to the most that stay
+          within 40,000 characters (at least one; `page_fit` says so when a page was
+          cut, and `next` continues the same way).'
       - in: query
         name: offset
         schema:
@@ -26161,6 +26177,10 @@ components:
         previous:
           type: string
           nullable: true
+        governance:
+          type: object
+          additionalProperties: {}
+          description: The project's rule for models an AI makes.
         block_models:
           type: array
           items:
@@ -26169,6 +26189,7 @@ components:
       required:
       - block_models
       - count
+      - governance
       - next
       - previous
       - project
@@ -34805,6 +34826,10 @@ components:
         previous:
           type: string
           nullable: true
+        governance:
+          type: object
+          additionalProperties: {}
+          description: The project's rule for models an AI makes.
         mesh_layers:
           type: array
           items:
@@ -34812,6 +34837,7 @@ components:
             additionalProperties: {}
       required:
       - count
+      - governance
       - mesh_layers
       - next
       - previous
@@ -35508,6 +35534,12 @@ components:
           type: array
           items:
             type: string
+        page_fit:
+          type: object
+          additionalProperties: {}
+          description: 'Only on a page asked without limit that was cut to fit: holes,
+            chars, chars_budget, rule, and over_budget when even one hole is over
+            (it says what to ask for instead).'
         project:
           type: object
           additionalProperties: {}
@@ -35540,6 +35572,27 @@ components:
         counts:
           type: object
           additionalProperties: {}
+        see_guide:
+          type: array
+          description: The guide sections that change how this answer should be read
+            — read them before reporting from it. Each names the topic, the section,
+            its path (GET it, no key needed beyond this one) and why it matters here.
+          items:
+            type: object
+            properties:
+              topic:
+                type: string
+              section:
+                type: string
+              url:
+                type: string
+              why:
+                type: string
+            required:
+            - topic
+            - section
+            - url
+            - why
       required:
       - contacts
       - count
@@ -35610,6 +35663,10 @@ components:
         previous:
           type: string
           nullable: true
+        governance:
+          type: object
+          additionalProperties: {}
+          description: The project's rule for models an AI makes.
         runs:
           type: array
           items:
@@ -35617,6 +35674,7 @@ components:
             additionalProperties: {}
       required:
       - count
+      - governance
       - next
       - previous
       - project
@@ -44591,6 +44649,12 @@ components:
           type: array
           items:
             type: string
+        page_fit:
+          type: object
+          additionalProperties: {}
+          description: 'Only on a page asked without limit that was cut to fit: holes,
+            chars, chars_budget, rule, and over_budget when even one hole is over
+            (it says what to ask for instead).'
         project:
           type: object
           additionalProperties: {}
@@ -44611,6 +44675,27 @@ components:
         counts:
           type: object
           additionalProperties: {}
+        see_guide:
+          type: array
+          description: The guide sections that change how this answer should be read
+            — read them before reporting from it. Each names the topic, the section,
+            its path (GET it, no key needed beyond this one) and why it matters here.
+          items:
+            type: object
+            properties:
+              topic:
+                type: string
+              section:
+                type: string
+              url:
+                type: string
+              why:
+                type: string
+            required:
+            - topic
+            - section
+            - url
+            - why
       required:
       - count
       - counts

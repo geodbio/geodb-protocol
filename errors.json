@@ -1537,6 +1537,12 @@
       "remedy": "Tell the user that a company owner, a manager or the project's admin can do this; nothing was changed.",
       "retry": "no"
     },
+    "version_awaiting_approval": {
+      "http": 409,
+      "meaning": "(per row) The version asked to be made current is PROPOSED: the project requires a person to approve a rebuilt model, and only a person signed in to geoDB can approve it (`offending.version`). Nothing was changed.",
+      "remedy": "Tell the user the version is waiting for their approval in geoDB 3D (the object's \"How this was made\" card or the 3D objects page) and show them its change report. Never try to draw it another way.",
+      "retry": "no"
+    },
     "version_file_unavailable": {
       "http": 409,
       "meaning": "(per row) The version asked to be made current cannot be drawn: the project file it drew is in the Trash, was removed, moved to another project, or its bytes changed after they were checked (`offending.version`, `offending.why`). For a model run: that version's manifest or recipe file is in the Trash or was removed. Nothing was changed.",
@@ -1547,6 +1553,12 @@
       "http": 400,
       "meaning": "(per row) A model run keeps a bounded number of pinned versions (`offending.limit`); this pin would pass it. Nothing was changed.",
       "remedy": "Tell the user the run already keeps the most pinned versions it may; ask which pinned version to release (`unpin_version`), then pin again.",
+      "retry": "no"
+    },
+    "version_rejected": {
+      "http": 409,
+      "meaning": "(per row) The version asked to be made current was rejected by a person; it is kept for the record only (`offending.version`). Nothing was changed.",
+      "remedy": "Tell the user it was rejected (the version lists who and why). To try again, build and file a new version.",
       "retry": "no"
     },
     "view_link_too_long": {
@@ -1954,6 +1966,11 @@
     "values_skipped_record_exists": {
       "meaning": "(write-level warning) A create SKIPPED value rows because their record (a sample, a method, a standard) already exists: nothing was stored for them \u2014 a create never adds values to an existing record. `records` and `rows` name them; `created_by_this_key` lists the records an EARLIER write of this key created (a record's rows were split across requests). `summary.skipped_by_reason` counts them.",
       "remedy": "Tell the user. To store those values, resend exactly the rows named in `rows` with \"intent\": \"upsert\" (dry run first; Undo removes exactly the values it adds); a row that would CHANGE a stored value also needs \"acknowledge\": [\"replace_values\"] after the user agrees. Next time keep every row of one record in ONE request.",
+      "retry": "no"
+    },
+    "version_proposed": {
+      "meaning": "(per-row warning) The project requires a person to approve a rebuilt model, so the new version was kept as PROPOSED with its change report; the object still draws the version it drew. A person with edit rights approves or rejects it in geoDB 3D.",
+      "remedy": "Tell the user the rebuild is waiting for their approval, and summarise its change report (`versions[].change_summary`). Never approve or draw it yourself.",
       "retry": "no"
     },
     "view_target_unresolved": {
