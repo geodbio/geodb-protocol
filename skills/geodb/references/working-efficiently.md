@@ -20,7 +20,8 @@ so read what answers the question, never a copy of the database.
    `records/describe/<Model>/` names. Add `include_trashed=true` (a key that
    acts as a person) to see the Trash too: such a row carries `in_trash: true`
    and a `trash` object: the removal that put it there (`audit_batch_id`),
-   what that removal took, and the `restore` request that brings it back.
+   what that removal took, the `restore` request that brings it back, and
+   `restore_record`, the request that brings back that record alone.
 3. **Data records: read them filtered,** never whole: `name=` (several names,
    comma-separated) on the sample and collar lists, on `assays/` and
    `assay-results/` (by sample name) and on every reference list; `bhid=`
@@ -31,6 +32,10 @@ so read what answers the question, never a copy of the database.
    (geoDB stores a laboratory QC name decorated with its job). `compact=1`
    gives flat rows where a list takes it; a page holds 100 rows unless you ask,
    500 at most (2,000 on `assay-results/` and on lean `drill-samples/` pages).
+   `fields=` (comma-separated, named as a row you already read names them;
+   `id` is always kept) on `drill-samples/` (also with `shape=modelling`) and
+   the downhole lists sends only the columns you need, so a page is smaller
+   and a column left out, such as the merged `values`, is not computed.
 4. **A whole-table export is for ANALYSING the whole table** (statistics, a
    model, a chart over everything): one file (the client's `export()`, or
    `export_link`), never page after page. Never export a table to check an
@@ -52,9 +57,10 @@ so read what answers the question, never a copy of the database.
   (`"model": "Dataset"` on the records endpoint; `records/describe/Dataset/`
   is its contract): upload one CSV per record type, rehearse them together (a
   parent in one file exists when its children are checked), then write after
-  the user's yes, under one Undo. ONE file per record type: when the rows of
-  one type mix new records with ones already stored (values to add to a loaded
-  job beside new jobs), send that file with `"intent": "upsert"` (a create
+  the user's yes, under one Undo. ONE file per record type and set (an
+  original logging and its relog are two members, each naming its `set`):
+  when the rows of one type mix new records with ones already stored (values
+  to add to a loaded job beside new jobs), send that file with `"intent": "upsert"` (a create
   skips what exists). Section `assay-load` of this topic walks through one.
 - **Order:** parents first. `records/describe/<Model>/` gives `land_order`
   (`parents`, `order`); a dataset orders its files itself.
@@ -67,9 +73,34 @@ so read what answers the question, never a copy of the database.
   refusal's parent) holds the `restore` request; dry run it, show the user
   every record it brings back (a restore returns the whole removal, which may
   hold other records), then send it after their yes. A record removed without
-  a batch record has no such request: the web Trash restores it.
+  a batch record has no such request: the web Trash restores it. When the user
+  says the rows are new records (a reload after an Undo), send
+  `"acknowledge": ["new_records_beside_trash"]`: the write says it once.
 - **Show the user the answer, not your own tally:** the counts, every
   exception and warning, `before_writing`; then wait for their yes.
+
+### What the dry run checks for realism
+
+Beyond the contract (types, choices, required fields), the dry run judges
+whether the data is believable. Each check is a registered code with its
+remedy; a refusal stops the row, a warning lands it and says why. Pass every
+one to the user. The list, from the server's own registry:
+
+- `crs_implausible` (refused): The coordinates look like degrees of latitude/longitude but the epsg is a projected system in metres or feet, so they would sit near that grid's origin (ruling R-6).
+- `duplicate_in_batch` (refused): An earlier row of the same request has the same identifying fields; the first one is kept.
+- `duplicate_stored_key` (refused): Two or more stored records share this row's identifying fields (`offending.ids` names them), so the row was not matched to any of them: it is never written onto one copy at random.
+- `interval_invalid` (refused): The interval is impossible: a depth is negative, or depth_from is not less than depth_to (zero length or upside down).
+- `interval_overlap` (refused): The interval overlaps another interval of the SAME set in the same hole; within one set intervals may not overlap (never raised for alteration, veins or mineralization, whose rows overlap by design: one mineral / vein type / assemblage per row).
+- `other_certificate_row` (refused): The sample name already has an assay row from ANOTHER certificate; this row would merge its values onto that row.
+- `beyond_total_depth` (warning): The interval runs past its hole's recorded total depth; the detail names the hole, its total depth and the depth.
+- `certificate_date_implausible` (warning): The certificate's analysis date is in the future, or out of order with the same laboratory's job numbers (a later job number dated earlier than most of the lab's other jobs) — "possible day/month swap" when swapping the day and month puts it in order.
+- `crs_implausible` (warning): The coordinates look like degrees but the epsg is a projected system, and the writer acknowledged it ("acknowledge": ["crs_implausible"]).
+- `date_in_future` (warning): A date is more than a year in the future (ruling R-v4-2).
+- `depth_units_implausible` (warning): Depths run past the hole's total depth — the mislabeled-units signature (feet under a metres header).
+- `duplicate_parent_other_hole` (warning): The field duplicate was saved, but its parent sample is in a different hole from the hole the duplicate sits in (its inserted-after sample, its own hole, or the samples numbered next to it).
+- `other_certificate_merge` (warning): Acknowledged ("other_certificate_row"): this certificate's values land on a sample row another certificate holds, as one sample on two certificates.
+- `survey_dogleg` (warning): The survey station bends the hole more than 20° per 30 m from its nearest station (ruling R-v4-2) — usually a typo, or magnetic and grid azimuths mixed.
+- `weight_not_physical` (warning): The sample's dry weight is not above its wet weight.
 
 ### Worked example: loading laboratory certificates
 
@@ -150,8 +181,10 @@ itself.
    came. Each file commits in turn, re-checked against what was approved; a
    file that would land differently stops the write, and the answer names
    what landed and what did not (`stopped`; `rehearse_rest` rehearses the
-   rest). One `write_id` undoes the whole dataset, and
-   `records/writes/<write_id>/changes/` lists what it changed: check every
+   rest). One `write_id` undoes the whole dataset (a large one's undo answers
+   202 like the load, and its handle's "dry_run" says whether that job is the
+   dry run or the real undo: when "dry_run" is true, nothing was undone),
+   and `records/writes/<write_id>/changes/` lists what it changed: check every
    `updated` record before you report the load. Then read
    `assays-waiting/?project=<id>`: the results still waiting for their
    samples, by certificate (a misspelt name, or a sample file not loaded).
@@ -179,12 +212,17 @@ in your own sandbox and load it as ONE dataset (the steps above):
 1. **The session is a certificate** with `source_type` `field_xrf`: one per
    instrument, day and operator, its name carrying all three (so loading the
    same export again finds it instead of making a second), its date the day.
+   Name the instrument on it (`instrument`: an existing `FieldInstrument` by
+   name or serial number; add one first with its make, model and serial when
+   the company has none for this gun), with its mode / calibration and its
+   operator (the Certificate describe names those columns).
 2. **A method per instrument and mode** (a soil mode and a mining mode on one
    gun are two methods), one row per element with its units: read ppm or %
    from each column header. A method needs a laboratory: ask the user which
    record to file the instrument under (an existing one, or a new one for the
    field crew).
 3. **The readings are drill samples at one depth** (`depth_from` equal to
+   `depth_to`; a scan along core keeps its interval, `depth_from` below
    `depth_to`) in a sample set of kind `field_xrf`: the member's `set` is
    `{"name": <name>, "create": true, "kind": "field_xrf"}` the first time,
    then just its name. Name each reading `<hole>-XRF-<reading_no>` from the gun's

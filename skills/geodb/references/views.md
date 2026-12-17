@@ -63,12 +63,46 @@ horizontal) work too. Never compute a camera position.
 
 ### Colour and layers
 
-Colour the assays by an element and the viewer uses the project's own colour range
-for it. A project without a colour range for that element keeps the default colours;
-say so, and that a colour range is set up on the assay colour ranges page. Layers
+Colour the assays by an element and the viewer draws them with the project's own
+colour range configuration for that element (topic `assay-ranges`): each range's
+colour AND its size, which in 3D is the width of the disk drawn on the trace. So
+"make the high grades bigger than the low" or "change the colours" is a change to
+that configuration's ranges: it changes maps, sections and 3D for everyone on the
+project (a map layer with its own size overrides keeps them), so dry run it and get
+the user's yes. "Make every disk bigger" in one view needs no write: the viewer's
+assay radius setting (Radius, times the size) scales them all. When one element has
+several active configurations, the 3D view uses the first by name. A project without
+a colour range for that element keeps the default colours; say so, and that a colour
+range is set up on the assay colour ranges page. Layers
 are switched on or off by name (drilling, terrain, point samples, land holdings,
-water, cross sections, structures, surfaces) and the drilling's own parts (traces,
+water, cross sections, structures, surfaces, block models) and the drilling's own parts (traces,
 collars, assays, lithology, alteration, custom intervals, pads, planned holes).
+Surfaces are the project's mesh layers (grade shells, uploaded meshes): the project's
+3D opens with them on when one is enabled, and they usually sit under the terrain,
+so turn the terrain down or off to see them.
+
+### Downhole tracks: data drawn on the holes, side by side
+
+Any downhole data the project holds can be drawn ON the holes as tracks: RQD and
+recovery, spectral mineral abundance, assays, veins, mineralization, lithology,
+alteration, custom drill tables, and from the shift reports penetration rate,
+drilling problems, bits, casing and how each depth was drilled. First read what
+the holes can show: each source and field with its rows, depth span, value range
+or categories, and the names a list parameter takes (`choices`). Then YOU choose: which tracks, which
+classes make "clay" (sum the spectral `geounits` you judge to be clays; geoDB has
+no fixed group, and quartz or calcite never are), the ramp and the range. A view
+carries them as `tracks`: a list of `{"source", "field", "label", "display":
+{"mode", "layout", "ramp", "range"}}` (plus the list parameter a field
+`requires`), or `{"arrangement": "parallel" | "single", "items": [...]}`.
+`mode`: `paint` colours the hole itself (one track), `sleeve` sits beside it
+(`layout` ribbon or tube; several side by side), `radius` thickens it (one
+track), `markers` show events at their depth. A track the project cannot draw is
+refused naming what exists. Shift-report sources never appear in a published
+view. Say which classes you summed and why.
+
+`GET /api/v2/downhole-tracks/?project=<id>` is that read (`holes` narrows it to
+named holes); `tracks` on `projects/{id}/view-link/` or in a saved view's `view`
+draws your choice.
 
 ### A link, or a saved view
 
@@ -80,21 +114,34 @@ be removed (to the Trash) and brought back.
 
 ### When the scene is still building
 
-A project the viewer has not opened before sets itself up when the view opens:
-drill holes with surveys are traced, and terrain is fetched and built. The answer
-says what is still building ("traces are building for 15 holes", "terrain is still
-building"). Pass that on to the user: the view opens anyway and fills in when the
-traces and terrain land, usually within minutes.
+When a person opens a project's 3D view in their own browser, drill holes with
+surveys are traced and, for a person who holds the Manage Elevation right on the
+project, terrain is fetched and built when the project has none. Reading a link
+never starts either; an AI connection starts a terrain fetch only with the
+Project write `fetch_terrain` (dry run first, guide topic projects). The answer
+says what is still building ("traces are building for 15 holes", "terrain is
+still building"). Pass that on to the user: the view opens anyway and fills in
+when the traces and terrain land, usually within minutes.
+
+A project with **no elevation model** says so in `notices`, and `notice_details`
+gives the same notice with a `reason_code` and a `remedy`:
+`terrain_not_fetched` (nothing was fetched yet: a person with the Manage
+Elevation right opens the 3D view, or starts the download on the web under
+Terrain & Elevation, Source tab) or `terrain_no_project_area` (no coverage area
+and no drilled collar with a position, so there is nothing to fetch for: collars
+need coordinates and a coordinate system first). Tell the user which, and where
+to start it; do not promise terrain will appear on its own.
 
 ### Building a link
 
 `GET /api/v2/projects/{id}/view-link/` builds the link and writes nothing:
 `targets` (`holes:12,13;certificate:5;submittal:7;logging_set:lithology:9`, or a
 JSON list of target objects, grid filters included), `focus`
-(highlight · isolate · hide), `angle`, `color`, `layers`, `hide`, `title`, and
-`sets` (the set each kind DRAWS, nothing framed: `lithset:9;altset:4`,
+(highlight · isolate · hide), `angle`, `color`, `layers`, `hide`, `title`,
+`terrain_opacity` (0 to 1: under 1 shows a shell or surface beneath the
+terrain), and `sets` (the set each kind DRAWS, nothing framed: `lithset:9;altset:4`,
 `sampleset:12`, `logging_set:custom_interval:3`; read each one's answer in
-`sets`). Hand the
+`sets`), and `tracks` (downhole tracks as JSON, above). Hand the
 user `url`; `opens_on` says in one sentence what it shows. Read `unresolved` (what was left out, and why) and `notices` (what is
 still building) and tell the user both. A project whose company does not have the
 3D views yet answers `view_surface_unavailable`: say so, in words.

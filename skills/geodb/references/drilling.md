@@ -2,7 +2,8 @@
 
 Daily shift reports, rigs and contractors; how drill intercepts are chosen and length-weighted (never a grade cutoff); why a hole can carry two samples over one interval.
 
-**DSR = Daily Shift Report** — ONE row per drill per shift (`DailyShiftReport`).
+**DSR = Daily Shift Report** — ONE row per rig per shift, or per crew with no rig
+(a support crew, a standby day: `drill` and `contractor` may be null) (`DailyShiftReport`).
 NOT "Drill Site Record", NOT permitting, NOT a LandHolding. The subsystem:
 - `DrillingContractor` — a drilling company hired by this operator (company-scoped).
 - `Drill` — one rig asset of a contractor (`rig_number`, `drill_type`; company-scoped).
@@ -21,8 +22,8 @@ different thing from an import file that happens to be called a cutsheet.
 - DSRs are created RIG-SIDE: a driller fills the shift form on the drilling web
   pages, or a photo of the paper form is scanned into a DRAFT DSR from the
   import page. **There is NO contract→DSR path.** A drilling CONTRACT governs
-  the engagement — it maps to a DrillingContractor + Drill setup, done on the
-  drilling web pages — never to DSR rows.
+  the engagement — it maps to a DrillingContractor + Drill setup and, for its
+  prices, a rate schedule — never to DSR rows.
 - **Contractor isolation is a real permission boundary.** Drill-only users are
   scoped to ONE DrillingContractor and the server scopes every drilling read to
   it. Never offer a cross-contractor comparison to a contractor-scoped user —
@@ -96,6 +97,13 @@ says nothing about whether the structure is oriented. Orientation is read from
 `beta` (the rotation around the core axis) and the `confidence` code (0 no
 orientation, 1 solid line, 2 inferred line), never from which angle column is
 filled. Do not map `alpha` and `angle_to_ca` as two different angles.
+
+A drill structure is identified by its hole, its depth and its feature type, so
+a vein and a fault logged at one depth are two records. The feature type is the
+project's structure list entry: its code or its name both name it ("FLT" and
+"Fault" are one type). A row sent WITHOUT the feature type matches the one
+structure at that hole and depth; when several are logged there it is refused,
+naming their types: ask the user which one. A new structure needs its type.
 
 A sampling PASS is one physical sampling of a hole. A second pass over the same
 ground is normal cost-control design: Au on every 5-ft bag (gold is nuggety) AND a
@@ -195,3 +203,37 @@ have yet is refused, naming the value: ask the user whether it is a new
 entry or a misspelling of one the project has. Only once they say it is new,
 send the same rows with `"acknowledge": ["create_catalog_entries"]` (the
 entries are created with the write, and Undo removes them with it).
+
+**Drilling operations: common tables first, custom columns next, custom tables
+last.** geoDB has defined tables for a drill programme; use them before
+anything else, because they are indexed, rolled up and priced:
+- `DailyShiftReport` — one record per rig per shift: date, shift, rig,
+  contractor, hole, depths, metres drilled and recovered, crew, `core_size`,
+  `activities` (hours by type, including reaming and conditioning), consumables,
+  and three line lists: `bits` (a bit or reamer by serial number, metres cut),
+  `casing` (size, from, to, left or pulled) and `events` (stuck or lost rods,
+  caving, lost circulation, breakdown, other; depth, hours lost). A shift is
+  time, not an interval: no hole, no depth or zero metres is normal.
+- `HoleSegment` — a hole's method and size by depth (an RC pre-collar, then a
+  diamond tail at HQ, then NQ), on planned and drilled holes alike.
+- `RateSchedule` — a contractor's rates from a start date: per metre (by depth
+  band, method, core size), per hour (by activity, standby apart), per rig-day,
+  lump sum. Rates only: no invoices, payments or bank details.
+- `DrillBit` — the company's bits and reamers by serial number.
+
+A contractor's daily export maps onto shift reports: one sheet row per rig per
+shift becomes one record with `external_id` = the contractor's own shift
+number; each "<activity> hrs" column becomes an `activities` entry; bit,
+casing and incident columns become the line lists; a column with no field goes
+to `extra`, or to a custom column once the project adds one (Tables & Logging
+Setup) because the user wants it searchable. Only a log that fits none of these
+tables becomes a custom table. Dry-run first and tell the user what the write
+adds to the rig, contractor, bit and activity lists.
+
+Productivity and cost are COMPUTED, never stored: read `drilling-operations/`
+(grouped by rig, contractor, hole, core size, method or month; a rig-day is one
+calendar date on one rig). With `costs=true` (only for people who may see the
+project's rates) it prices shifts with the schedule in force and lists which
+rate lines matched and which work found no rate, or two equally specific rates:
+that work is NOT priced. Quote cost per metre together with the unpriced work;
+never fill a gap with a rate of your own.

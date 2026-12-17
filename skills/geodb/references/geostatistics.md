@@ -152,4 +152,8 @@ inputs; it runs no estimation. Read:
 Declustering, capping, variography, block models, grade interpolation,
 classification and any resource statement are the user's own work, in their
 own tools, and a disclosed estimate is the responsibility of its Qualified or
-Competent Person. Offer the analysis; never present it as geoDB's.
+Competent Person. Offer the analysis; never present it as geoDB's. This
+topic stops at the variogram: before a block model, an estimate, a
+validation or a simulation, read topic `resource-estimation` (domains and
+stationarity, the search and kriging plan, the estimator, validation,
+simulation, classification) and follow it.

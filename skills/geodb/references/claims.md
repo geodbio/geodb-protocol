@@ -88,6 +88,12 @@ stakes in one dataset.
   that package is skipped, never a second stake, while another group's
   package may reuse it ("WP 1" in two packages is two stakes). A corner
   already held by any stake, in any package, is refused.
+- **The dry run says what geoDB understood.** Each claim row answers
+  `result.claim` (holding type and kind, acres, state, PLSS division, live BLM
+  claims its outline meets) and each stake row `result.stake` (its claims and
+  corners, its WGS84 planned position). Show them, and every warning (a lode
+  over 600 x 1500 ft, a corner stake far from its claim's corner, claims
+  still short of corners), to the user before their yes.
 
 ### After the stakes land
 

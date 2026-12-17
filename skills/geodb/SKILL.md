@@ -18,7 +18,7 @@ geoDB is the user's geological data warehouse: the one shared record of their ex
 6. **Say what is withheld.** Rows from a rejected or superseded certificate, assays held back while a project's QAQC approval is pending, and deleted rows are left out of these reads by default; each list's `withheld` counts what its default left out. Before telling the user something is missing, read those counts and say what hid it (a rejected or superseded certificate, a pending approval, a deletion). Ask for the QAQC-withheld rows with `include_excluded=true`: each comes back flagged `excluded` with its `excluded_reason`; quote it to explain an absence, never as a result.
 7. **Read geoDB's QAQC verdicts; never recompute one and present it as geoDB's.** `qc_type` is the QC field, never `sample_type`. If you disagree with a verdict, say so and show why; the verdict stays geoDB's. Never invent a threshold.
 8. **Intercepts are never a grade cutoff you choose.** Propose boundaries the way a geologist draws them and say why; length-weight them (stating coverage below 1.0); report every element asked for; downhole length is not true width.
-9. **Depths are metres.** Every depth, length and elevation is stored and served in metres, whatever unit the project displays; the `*_display` fields and `display_units` carry the project's unit. Quote every depth with its unit, and never read a metre value as feet. On a write, state the unit your numbers ARE IN once per request: `"depth_units": "M"` or `"FT"` (`"elevation_units"` only when elevations are in another unit). geoDB converts, so never multiply them yourself; a number copied from a read is `"M"`. A row's `length_units` is a stored label, never the unit. If a file does not state its unit, ask. The dry run's `units` shows each depth as it will display: show it to the user.
+9. **Depths are metres.** Every depth, length and elevation is stored and served in metres, whatever unit the project displays; the `*_display` fields and `display_units` carry the project's unit. Quote every depth with its unit, and never read a metre value as feet. On a write, state the unit your numbers ARE IN once per request; it covers every row, read rows too (split mixed units): `"depth_units": "M"` or `"FT"` (`"elevation_units"` if elevations differ); geoDB converts, never multiply them. A number copied from a read is `"M"`. `length_units` is a label, never a unit: with no `depth_units` only `M` is accepted. If a file states no unit, ask. Show the user the dry run's `units`: each depth as displayed.
 
 ## Sets
 
@@ -98,8 +98,8 @@ Every refusal carries `reason_code` + `remedy`: act on the remedy.
 - **Documents** (`documents/` — reports, certificates, maps, memos; a key pinned
   to a data room reads the room's chosen ones): for project context read a document's extracted
   text first, by page (`documents/<id>/?text_pages=1-10`; `next_pages` names
-  the next range), and download the original (`document_url`, a time-limited
-  link) for figures, maps and scanned tables. Cite the document and page you
+  the next range), and download the original (`document_url`: GET it on the
+  API host with your key) for figures, maps and scanned tables. Cite the document and page you
   read.
 - **Project notes** (`project-notes/?project=<id>`; read by a key that acts as
   a person): the user's PRIVATE notes tagged to the project — written by them,
@@ -284,10 +284,13 @@ and the `write_id` that undoes it.
 **State the unit your depths are in; geoDB converts.** Depths and elevations
 are stored and read in metres, whatever unit the project displays. Send
 `"depth_units": "M"` or `"FT"` on every request that carries a depth
-(`"elevation_units"` only when elevations are in another unit) and never
-multiply the numbers yourself. A number copied from a read is `"M"`, so a row
-read and sent back does not move. A row's `length_units` is a stored label,
-never the unit. If a file does not state its unit, ask; never guess. The dry
+(`"elevation_units"` only when elevations are in another unit; `"GRID"` when
+they are in the project mine grid's own vertical frame, its unit and datum)
+and never multiply the numbers yourself. A number copied from a read is `"M"`, so a row
+read and sent back with `"depth_units": "M"` does not move. A row's
+`length_units` is a label and never converts: with no `depth_units`, a row
+labelled other than `M` is refused. If a file does not state its unit, ask;
+never guess. The dry
 run's `units` shows a few of your numbers as they will display: show the user
 before writing. A `beyond_total_depth` warning often means the unit is wrong.
 
@@ -320,6 +323,16 @@ never a copy of data geoDB already holds. `update` and `retract` (with
 a note the user or the in-app assistant wrote is refused `note_not_yours` — create a new
 note instead, or ask the user to edit theirs at /petra/notes/. Notes stay
 private to the user, and every note write has its Undo.
+
+**Scheduled updates.** The same endpoint saves the user's scheduled updates:
+`model` `ScheduledUpdate`, `create` with their `request` as they said it (not
+expanded: each run's assistant decides what to read), their `time_zone` (ask
+if you do not know it), the `project` and the cadence
+(`describe/ScheduledUpdate/`). geoDB's assistant answers each run as the user
+and, when there is something new, notifies the geoDB app on their phone
+(email if no phone is signed in); each run is billed as their assistant use. `update` changes one, pauses it (`"enabled": false`)
+or runs it soon (`"run_now": true`); `retract` deletes it. Read them at
+`scheduled-updates/`.
 
 **Settings.** The same endpoint changes a project's settings: every model
 grant-context lists under `writes.config_models` (merge settings, colour
@@ -358,19 +371,39 @@ field-note photo …) is a photo with `attach_to={"model": <record type>, "id":
 `attach_drill_box_image` for a `DrillPhoto` box), a laboratory's
 certificate file a document with `upload_document(..., attach_to={"model":
 "Certificate", "id": <certificate id>})` (client 0.3.5+; without the client,
-the same JSON as the multipart field `attach_to`). A project file —
+the same JSON as the multipart field `attach_to`); a document also attaches
+to a `Submittal`, a `DrillCollar`, a `LandHolding`, a `Road`, a `WaterSite`
+or a `WaterQualityCertificate` the same way,
+in that record's own project, and to a company's `Standard` (a CRM's
+certificate or datapack) or `ScheduleOfFees` from any project of that company
+when the person may edit that record (every reader of the record then sees
+the file). A project file —
 raster, DEM, geophysics grid, GeoPackage, archive, 3D mesh (.glb), up to 250 MB —
 goes in blocks straight to STORAGE (`describe/ProjectFile/`;
 `upload_project_file`): a sandbox that may reach only the API host cannot send
 it — run it from the user's machine, allow the storage host, or have the user
 upload it on the web. The file's extension must match its bytes. Each upload is
 answered like a records write, says where to read the file back, and returns a
-`write_id`: Undo moves it to the Trash. As for every write, HTTP 200 does not
+`write_id`: Undo moves it to the Trash. A document, photo or project file
+already stored is moved to the Trash with a `retract` naming its `id` (dry run
+first; records that only reference it stay and are counted); a `restore` of
+that write brings it back. To RENAME a stored photo or document, never
+re-upload it: `update` on `Photo` / `Document` naming its `id` with
+`original_filename` (a document also `title`), dry run first; the write's
+`write_id` undoes it. Only the recorded name changes (the stored file is never
+renamed; the name it downloads under follows). A dry run (`dry_run=true`) of an
+upload spends none of the upload allowance, and a 429's `limit` says which
+limit paused the batch and `detail` when it frees up. As for every write, HTTP 200 does not
 mean it landed: read the row's `status`. Send an `Idempotency-Key` (one fresh
 value per file) with every upload: a large file can time out at the network
 edge AFTER it landed, and a retry with the same key replays the first answer
 instead of storing the file twice (the client's upload_* helpers send one and
-retry under it for you). Each company has a storage limit; an upload past it is
+retry under it for you). In a script that loops over files, derive the key
+from the file (its project, name and content hash), so a re-run sends the same
+keys. A document whose name AND content the project already holds is never
+stored twice either: the row answers with the existing document, warning
+`document_exists` with its id in `duplicate_of` (an `attach_to` is applied to
+it), so re-running a crashed loop is safe. Each company has a storage limit; an upload past it is
 refused `storage_limit_exceeded` and nothing is stored. Tell the user what the
 refusal's message says (the usage, the limit, the price of extra storage and
 where an owner adds it) and send the upload again only once they have made room.
@@ -387,7 +420,9 @@ to check a load; the dry run is the authority. The guide topic
 
 **Projects.** The same endpoint with `model` `Project`, one project per request
 (`describe/Project/`): `create` · `update` (name, description) ·
-`set_coordinate_system` · `set_state` · `retract` (to the Trash) · `restore`.
+`set_coordinate_system` · `set_state` · `retract` (to the Trash) · `restore` ·
+`fetch_terrain` (queues the terrain and imagery download, or with `project_file`
+makes a GeoTIFF already in the project files the terrain; not undoable).
 Each is dry run first and its real request needs the `confirm` that dry run
 returned. A `create` needs `company`: always ask the user which company (a
 create without one lists them), even when only one is listed, and name it in
@@ -471,6 +506,7 @@ Read the topic before answering a question in its area; each is `references/<id>
 - `drilling` · Drilling: the programme, drill intercepts, and sampling passes
 - `geochem` · Lithogeochemistry: indices, element-native screens, pathfinder suites
 - `geostatistics` · Geostatistics: compositing, declustering, capping and variography
+- `logging-setup` · "Logging setup: how pick lists read, the logging page's name, pick lists and entries"
 - `logging-templates` · Logging templates: recreating a customer's own logging sheets in a project
 - `metal-equivalents` · "Metal equivalents: price decks and the equivalent grade every surface shows"
 - `odbc-settings` · "ODBC settings: the frame and units connected modelling and GIS tools read"
@@ -481,6 +517,7 @@ Read the topic before answering a question in its area; each is `references/<id>
 - `qaqc` · QAQC: reading geoDB's QC verdicts honestly
 - `qc-configuration` · "QC configuration: blank limits, duplicate limits, excluded elements and approval"
 - `reports` · Reports: informal reports, sections, figures, and faithful numbers
+- `resource-estimation` · Resource estimation: domains, the kriging plan, estimation, validation, simulation and classification
 - `sets` · Sets: several versions of the same downhole data, side by side
 - `views` · Views: showing the user their data in 3D, and handing them the link
 - `water` · Water results: non-detects, the detected and over-range flags, and units

@@ -79,6 +79,12 @@
       "remedy": "Tell the user what it costs from offending.effect (due_today, the new monthly, and the commitment end when it names one), then give them the page in offending.approval_url to do it themselves \u2014 or, when the dry run carries offending.approval, its one-time link to approve exactly this change (GET approvals/<id>/ says what became of it).",
       "retry": "no"
     },
+    "approve_on_web": {
+      "http": 403,
+      "meaning": "Approving geoDB support access from a phone needs the geoDB Field app sign-in; this sign-in is not the app's.",
+      "remedy": "Approve the request on geodb.io (web_url is its page), or sign in to the geoDB Field app and approve it there.",
+      "retry": "no"
+    },
     "approved_certificate": {
       "http": 409,
       "meaning": "(per row) The values belong to a certificate whose QAQC review is approved; they change only with an explicit acknowledgement.",
@@ -281,6 +287,12 @@
       "http": 400,
       "meaning": "A destructive intent (retract) needs an explicit confirmation in the body.",
       "remedy": "Confirm with the user, then resend with \"confirm\": \"retract\".",
+      "retry": "no"
+    },
+    "confirmation_required": {
+      "http": 400,
+      "meaning": "Approving geoDB support access from the phone needs the phone's own lock (biometric or passcode) confirmed first.",
+      "remedy": "Confirm it is you with the phone's lock, then send the approve again with confirmed set; a phone with no lock approves on geodb.io.",
       "retry": "no"
     },
     "conflict": {
@@ -667,6 +679,12 @@
       "remedy": "Ask the user: correct the depths, or put these intervals in a different (or new) set \u2014 across sets anything goes.",
       "retry": "no"
     },
+    "invalid_action": {
+      "http": 400,
+      "meaning": "A support access decision names no known action.",
+      "remedy": "Send action \"approve\", \"approve_view\" or \"decline\" for the request.",
+      "retry": "no"
+    },
     "invalid_crs": {
       "http": 400,
       "meaning": "(per row) \"epsg\" is not a known coordinate system, or it disagrees with the SRID inside the geometry.",
@@ -687,8 +705,8 @@
     },
     "invalid_units": {
       "http": 400,
-      "meaning": "The request's \"depth_units\" or \"elevation_units\" (named in `offending.field`) is not a length unit. Nothing was written.",
-      "remedy": "Send \"M\" or \"FT\": the unit the numbers ARE IN, whatever unit the project displays. geoDB converts to stored metres; never multiply them yourself.",
+      "meaning": "The request's \"depth_units\" or \"elevation_units\" (named in `offending.field`) is not a length unit, or \"elevation_units\": \"GRID\" was sent for a project with no mine grid. Nothing was written.",
+      "remedy": "Send \"M\" or \"FT\": the unit the numbers ARE IN, whatever unit the project displays (\"elevation_units\" may also be \"GRID\" on a project with a mine grid). geoDB converts to stored metres; never multiply them yourself.",
       "retry": "no"
     },
     "key_shape_conflict": {
@@ -1375,6 +1393,12 @@
       "remedy": "Tell the user what the message says: a company owner can add storage where it says (the Add-ons page, at the price it states), or free space by deleting files the company no longer needs (files in the Trash do not count); then send the upload again.",
       "retry": "no"
     },
+    "support_record_permission_required": {
+      "http": 403,
+      "meaning": "The record of geoDB support's access to a company is for the company's owner and company managers.",
+      "remedy": "Ask the company owner or a company manager to read it.",
+      "retry": "no"
+    },
     "terrain_fetch_daily_limit": {
       "http": 429,
       "meaning": "This project has had as many terrain fetches through AI connections in the last 24 hours as it may (offending.limit). Nothing was queued.",
@@ -1398,6 +1422,12 @@
       "meaning": "(per row) The named terrain data_source would download more pixels over the project's area (offending.estimated_pixels) than the automatic rule allows for an area that size (offending.largest_allowed_pixels, at offending.coarser_source). Nothing was queued.",
       "remedy": "Tell the user; send the coarser source named in offending.coarser_source, or leave data_source out so geoDB picks for the area.",
       "retry": "no"
+    },
+    "text_layer_unreadable": {
+      "http": 503,
+      "meaning": "The text this document already has could not be read just now, so nothing was written (writing would have replaced the pages and their earlier versions).",
+      "remedy": "Send the same write again in a minute. If it keeps failing, report it.",
+      "retry": "after"
     },
     "throttled": {
       "http": 429,
@@ -1691,6 +1721,11 @@
     "document_exists": {
       "meaning": "This project already holds a live document with the same file name and exactly the same content: nothing new was stored, and the row answers with that document (`id`, `duplicate_of`). An `attach_to` was applied to it.",
       "remedy": "Nothing to redo: use the existing document. A re-run of the same file is always answered this way. A different version uploads normally; to keep two copies of identical content, give the second one a different file name.",
+      "retry": "no"
+    },
+    "document_same_content": {
+      "meaning": "The document was stored as a new document, but this project already holds a live document with exactly the same content under another file name (`same_content_as`: its id).",
+      "remedy": "Tell the user. If it is the same file, the new copy can go to the Trash (retract it); if both names are wanted, nothing to do.",
       "retry": "no"
     },
     "dsr_core_size_differs": {

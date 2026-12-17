@@ -4564,8 +4564,9 @@ paths:
         by any key on the project: a person''s own connected AI (with their permissions)
         or a project-wide vendor key; a key pinned to a data room reads the room''s
         chosen documents only. Only a key that acts as a person may UPLOAD a document
-        (POST, multipart); no key edits, replaces or deletes one. A lead file (it
-        carries a locator''s address) is withheld until staff clear it, and counted
+        (POST, multipart), or write the text of its pages (records endpoint, model
+        DocumentText); no key edits, replaces or deletes the file itself. A lead file
+        (it carries a locator''s address) is withheld until staff clear it, and counted
         in `withheld`.'
       summary: The project's documents; each row's text_read reads its text
       parameters:
@@ -4757,8 +4758,9 @@ paths:
         a sandbox that cannot download the original. Read by any key on the project:
         a person''s own connected AI (with their permissions) or a project-wide vendor
         key; a key pinned to a data room reads the room''s chosen documents only.
-        Only a key that acts as a person may UPLOAD a document (POST, multipart);
-        no key edits, replaces or deletes one. '
+        Only a key that acts as a person may UPLOAD a document (POST, multipart),
+        or write the text of its pages (records endpoint, model DocumentText); no
+        key edits, replaces or deletes the file itself. '
       summary: One document; ?text_pages=1-10 returns its extracted text by page
       parameters:
       - in: path
@@ -4768,11 +4770,20 @@ paths:
         description: A unique integer value identifying this Document.
         required: true
       - in: query
+        name: text_history
+        schema:
+          type: boolean
+        description: 'With `text_pages`: add each page''s `earlier_versions` (newest
+          first), within the same character cap.'
+      - in: query
         name: text_pages
         schema:
           type: string
-        description: A page or page range of the extracted text, e.g. `1-5`; the answer
-          carries `text` {pages, page_count, next_pages, note}.
+        description: 'A page or page range of the extracted text, e.g. `1-5`; the
+          answer carries `text` {pages, page_count, next_pages, note}. A page says
+          how it was written when known (`method`: pdf, ocr or client_transcription;
+          a transcription adds `version`, `written_at`, `written_via`, `written_by_role`,
+          `checked`).'
       tags:
       - Documents
       security:
@@ -22444,6 +22455,92 @@ paths:
                 type: integer
       summary: The next submittal name
       x-geodb-extension: true
+  /api/v2/support-access/:
+    get:
+      operationId: support_access_retrieve
+      description: 'Every request geoDB support sent this company, newest first, split
+        into `pending`, `active` (a grant in force now) and `past`: who asked and
+        why, the role and days asked, who it was sent to, who decided and when, and
+        for an approved one the `grant` (its window, how it ended, and `activity`:
+        the records support created, changed and deleted in this company during it,
+        counted by record type, with the newest records listed; and `people_changes`:
+        each user support invited, removed or whose role it changed, which stay after
+        the access ends). `standing_staff` lists the geoDB staff who are regular members
+        of the company (added by the company, not through a request). Rows are never
+        edited or deleted. For the company''s owner and managers, through a person''s
+        key.'
+      summary: The record of geoDB support's access to a company
+      parameters:
+      - in: query
+        name: company
+        schema:
+          type: string
+        description: The company, by its id or its exact name. Optional when this
+          key reads one company only.
+      - in: query
+        name: company_id
+        schema:
+          type: integer
+        description: The company, by its id (see `company`).
+      - in: query
+        name: request
+        schema:
+          type: integer
+        description: Only this request (by its id).
+      tags:
+      - Grant
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportAccessRecord'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/textures/:
     get:
       operationId: textures_list
@@ -28087,6 +28184,16 @@ components:
           description: 'The original file: GET this path on the API host WITH your
             key. It answers the bytes, or 302 to a short-lived signed link (fetch
             that WITHOUT your Authorization header). Null when no file is stored.'
+        original_path:
+          type: string
+          nullable: true
+          description: Where the file was before upload (a folder path, or an archive
+            member's path), when the upload said; else null.
+        content_sha256:
+          type: string
+          nullable: true
+          description: 'SHA-256 of the stored file (hex): two documents with the same
+            value hold the same bytes. Null for a file not yet fingerprinted.'
       required:
       - category
       - file_name
@@ -28161,6 +28268,12 @@ components:
             to that certificate (same project) in this request. The category then
             defaults to CT. Or {"model": "Submittal", "id": <the submittal''s id>}
             for a submittal''s own file (category OT unless sent).'
+        original_path:
+          type: string
+          minLength: 1
+          description: Where the file was before upload, e.g. `Archive/1987/DDH-07/log.pdf`
+            (the folder path as the user has it; at most 1,024 characters). Kept with
+            the document and served on its read.
         dry_run:
           type: boolean
           default: false
@@ -43090,8 +43203,10 @@ components:
         elevation_units:
           type: string
           minLength: 1
-          description: '"M" or "FT": the unit the records'' elevations are in, only
-            when it differs from depth_units (elevations follow depth_units otherwise).'
+          description: '"M", "FT" or "GRID": the unit the records'' elevations are
+            in, only when it differs from depth_units (elevations follow depth_units
+            otherwise). "GRID" = the project''s calibrated mine grid''s vertical frame
+            (converted once to metres); refused on a project with no mine grid.'
         dataset:
           description: 'model Dataset only (describe/Dataset/ says how): the rehearsal
             {"members": [{"document": <id>, "model": "<Model>", "intent"?, "set"?,
@@ -45240,6 +45355,39 @@ components:
       - id
       - name
       - project
+      additionalProperties: false
+    SupportAccessRecord:
+      type: object
+      properties:
+        pending:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        active:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        past:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        standing_staff:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        filtered_to:
+          type: integer
+          nullable: true
+      required:
+      - active
+      - filtered_to
+      - past
+      - pending
+      - standing_staff
       additionalProperties: false
     TargetUnitsEnum:
       enum:

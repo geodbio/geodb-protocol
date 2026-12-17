@@ -12,6 +12,16 @@ set there), and it can composite samples to a fixed length first. Ranges in
 one configuration may not overlap. Its id is also how a merged or composited
 sample read names the configuration to apply.
 
+Each range's **size** is how big its values are drawn: the width of the disk on a
+drill trace in 3D, and the marker or line width on maps. It is a whole number from
+1 to 50, not a length (on maps it is pixels; in 3D each step is 0.2 of the project
+grid's length unit of disk width: 0.2 m, or 0.2 ft on a feet grid). Giving higher ranges bigger sizes makes the high grades stand out; equal
+sizes draw every disk alike. A map layer can override sizes for itself, and the 3D
+viewer's own radius setting scales every disk in one view without changing the
+configuration. Only active configurations are
+drawn; when one element has several, the 3D view uses the first by name, while a
+map layer names its own.
+
 ### Who may change it
 
 Creating a configuration needs the permission to add data; changing or

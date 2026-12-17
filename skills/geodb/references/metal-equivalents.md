@@ -38,3 +38,43 @@ change or remove) on an update, named by its id or element. Read its
 describe contract first, dry-run, tell the user what changes, and send it
 after their yes. Every write can be undone. Decks are read at
 `metal-equivalents/`.
+
+Met tests are the records model `MetTest` (create, upsert by
+`external_id`, retract, restore; describe it first). Read them at
+`met-tests/` and the summary at `met-test-recoveries/`, which also lists
+the company's route codes. A deck takes a route with `process_route` (and
+`ore_type`) on an update, and an element's route recoveries with
+`route_recoveries` on its term change: a stated `recovery_pct`, or the
+adopt-from-met-tests flag its describe contract names, which takes the
+summary mean. Dry-run it, show the user the figures and the tests behind
+them, and send it after their yes.
+
+### Where metallurgical test results go
+
+Bottle roll, column leach, flotation, gravity, intensive and diagnostic
+leach results have their own defined table, the met tests: one record per
+test, never a custom table. A test names its material (drill samples or
+point samples by name, drill intervals of existing holes, or a bulk sample
+described in words), its test type, the process route it represents (heap
+leach, CIL / CIP, flotation, gravity, other, or a route the company added),
+an optional ore type, the crush or grind size with its unit, the duration,
+the lab and its report, and the date. Per element it holds the head, tail
+and calculated head grades in a stated unit (a grade is never stored without
+its unit; g/t is the same as ppm, and opt is troy ounces per short ton) and
+the recovery in percent; per reagent, the consumption in kilograms per tonne.
+Anything else the user records goes in the table's own custom columns. The
+web page is Met tests, and its recovery summary shows the mean, count and
+range of recoveries per route, ore type and element.
+
+### Recovery by process route
+
+A deck can value the rock under one process route (and optionally one ore
+type). Each priced element then carries its recovery for that route, and the
+deck uses those figures instead of the element's own recovery; an element
+with no recovery for the deck's route is "recovery not stated" and the deck
+blanks until someone states it. A deck with no route behaves exactly as
+before. A route recovery is typed by the user, or adopted from the met test
+summary: adopting copies the summary's mean for that route, ore type and
+element into the deck, with a note naming the tests. Adopting is always an
+explicit change the user confirms; nothing copies test results into a deck
+on its own.

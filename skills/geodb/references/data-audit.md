@@ -90,6 +90,16 @@ total depth, or every interval of the hole entered in feet (likelier near
 3.28 times). Ask, with both fixes. Never convert on a guess: reload that
 hole's rows from the original file, in the unit the file really is.
 
+**Before calling a depth stale, wrong or mismatched, convert it.** Two depths
+that disagree may be one depth in two units: check feet against metres first
+(feet × 0.3048 = metres). Depths written into sample or interval names are
+usually in the logging unit, not the stored metres: a name ending 765 beside a
+stored 233.172 m is 765 ft, the same depth. If they agree after conversion, say
+so; it is not an error. Asked to "change this hole to feet": the depth unit is
+a project display setting, the same for every hole, and storage stays metres;
+say so and point to the project's settings. Never rewrite one hole's depths to
+change its unit.
+
 ### Intervals
 
 Within one set, in one hole, intervals must not overlap; across sets anything

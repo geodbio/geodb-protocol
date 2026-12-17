@@ -57,10 +57,25 @@ for real with that confirm value. A create that names no company is refused
 and lists the companies the person may use: ask the user which one, every
 time, even when only one is listed, and name the company again when you show
 the dry run. A create may carry the coordinate system (`crs`): it is applied in
-the same write, so one Undo takes back both. Changing a coordinate system that
+the same write, so one Undo takes back both. Setting the coordinate system names
+the frame as `base_epsg` (a projected EPSG code), with `origin_x`, `origin_y`
+and `rotation_degrees` when the user has them; `projects/<id>/coordinate-system/`
+reads it back as `base_epsg` (and `crs_epsg`). Changing a coordinate system that
 is already set also needs the
 user's explicit acknowledgement (change_project_crs). A change that raises
 what the company pays is never yours to make: its dry run is refused
 `approval_required` with a one-time link, and the person approves it there
 (the Writing chapter has the whole flow). Every write returns its Undo handle and
 the project's web address; say both when you report it.
+
+**Fetching a project's terrain** (its elevation model, with the satellite and
+topographic imagery draped on it) is the Project intent `fetch_terrain`, naming
+the project's `id`. The dry run states the area (WGS84), the source and how it
+was chosen, and an estimated size; after the user's yes, the write queues the
+same download the Terrain & Elevation page starts and answers `status_read`,
+the elevation record to read until it is COMPLETED (usually minutes). It needs
+the Manage Elevation right on the project, one terrain job runs per project at
+a time, a named `data_source` may be no finer than the automatic choice for the
+area (`estimated_size.largest_allowed`), and it is not undoable. A finished fetch REPLACES the project's active
+terrain, an uploaded survey too: the dry run's `replaces_active` names it, so
+tell the user and let them decide.

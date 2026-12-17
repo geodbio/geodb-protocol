@@ -33,12 +33,14 @@ textures) takes its values from the project's own lists: add the template's
 codes there, exactly as spelt, with what each means as its description.
 
 **Any other tab** (specific gravity, redox, weathering, magnetic
-susceptibility, point load, a vein log the built-in table does not fit …) is a
+susceptibility, point load …) is a
 custom drill table of its own. Decide, per tab:
 
 - **Interval or point.** From / To columns make an interval table; a single
   depth column ("Depth", "At (m)") makes a point table. The hole, from, to and
   depth columns are the table's own fixed columns, never extra columns.
+  A tab with no depth column at all (a scenario list, a schedule) is a table
+  with no depth (`depth_mode` "table"), and only when no built-in table fits.
 - **The main column.** Every table has ONE main column: the value the log is
   about, drawn on the strip log and in 3D. A pick list of states (oxide /
   transition / fresh) is a categorical main column with those values; one
@@ -66,6 +68,79 @@ custom drill table of its own. Decide, per tab:
 
 If the template keeps separate passes or loggers apart (a second pass, a
 re-log), each is a logging set of that table.
+
+### Depths on a built-in drill table: never a column of their own
+
+A built-in drill table (lithology, alteration, mineralization, veins,
+structures, RQD, samples) has its own From and To (a structure, its own
+depth), and the grid shows them in the project's display unit, feet or
+metres. Never add a custom column for a depth on one of these tables
+("From (ft)", "To (m)", "Depth"): a second depth column is not drawn, not
+checked for overlaps and not converted, and adding one answers a warning.
+When a template keeps the depths twice, in feet and in metres, map ONE pair
+onto the table's own From / To (stating its unit when the rows are loaded)
+and leave the other pair out. Do not put a unit in the labels of the
+built-in depth columns either: the display unit already decides it.
+
+### Built-in tables first: a custom drill table only for what none covers
+
+The built-in drill tables are lithology, alteration, mineralization, veins,
+structures, RQD (with recovery), samples and QC samples. A custom drill table
+is ONLY for a log none of them covers. A tab named for one of those logs goes
+onto that built-in table even when its columns differ: a column the built-in
+table lacks becomes a custom column on that record type, never a reason for a
+new table. A custom table standing in for a built-in log splits the
+project's logging in two: the rows already in the built-in table and the new
+ones no longer draw, filter, export or compare together.
+
+Before proposing any new custom drill table:
+
+1. **Read what the project already holds.** For each built-in table, read how
+   many rows the project has and in which logging sets. Logging that already
+   lives in a built-in table is where new logging of the same kind goes.
+2. **Match each tab by what it records, not by its layout.** A WIDE sheet (one
+   column, or a group of columns, per mineral or per vein type) is reshaped
+   into rows of the built-in table:
+   - **Alteration with an intensity column, often with a style column, per
+     mineral** ("Sericite int", "Sericite style", "Chlorite int" …): one
+     alteration row per mineral on the interval, carrying its intensity and
+     the style as its texture. A mineral with nothing logged (intensity 0 or
+     blank, and no style) is no row; a style with no intensity is a row with
+     no intensity. A yes/no column per mineral is a row when ticked, with no
+     intensity. Several alteration rows on one interval is normal. Compare
+     the template's intensities (numbers or words) with the project's
+     intensity scale first: a value off the scale is stored blank, so show
+     the user any difference and ask; never rescale on your own.
+   - **Vein density with a count, a width and a percent per vein type**
+     ("Qtz count", "Qtz width (mm)", "Qtz %", "Carb count" …): ONE vein row
+     per interval, each vein type a vein SET on it: how many veins of that
+     type cross the interval and their width. The sets are written in the
+     row's `vein_sets` cell ("Qtz 3x2; Carb 1x10": an existing vein type,
+     COUNT x WIDTH_MM, sets separated by `;`), and a read of the row returns
+     them as `vein_items` (in set order) with a one-line `vein_sets_summary`.
+     A set's percent of the interval is COMPUTED (count x width / interval
+     length): compare a template's percent column with it and show the user
+     any difference. Vein widths are
+     stored in millimetres: a template that logs them in another unit is
+     shown to the user and asked about, never converted silently.
+   - **Mineralization with a percent per mineral**: ONE mineralization row
+     per interval listing every mineral with its percentage (one row per
+     mineral at the same depth is taken as a duplicate); a
+     per-mineral style or habit column becomes a custom column on
+     mineralization, one per mineral.
+   - **Core recovery and RQD**: the RQD table (run length, recovery, RQD).
+
+   Show the user the reshaping on a few rows of their own sheet before
+   anything is built.
+3. **Keep the template's look with column configuration.** It gives a built-in
+   table's grid the template's own labels and column order and hides the
+   built-in columns the template does not use (the hole, the depths and
+   required columns always show). The template's pick lists go into the
+   project's own lists (lithology codes, alterations, minerals, textures,
+   vein types), exactly as spelt.
+
+A tab that still fits no built-in table after this becomes a custom drill
+table: name each one in the proposal with the reason no built-in table fits.
 
 ### Carrying it over with nothing lost or invented
 

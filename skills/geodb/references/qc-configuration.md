@@ -63,3 +63,34 @@ read's `blank_limits` counts them, per element), ASK the user for their limits
 number yourself. You may OFFER a common convention as their choice, e.g. a
 multiple of each method's detection limit (the QAQC protocol's
 `blank_dl_multiple`); it becomes a rule only when they choose it.
+
+### QC types
+
+A QC type is the label a QC sample carries: a name and a category (a blank,
+a standard or a duplicate, each inserted by the operator or by the
+laboratory). A duplicate type also names the stage it splits at: field (at
+the rig or site), coarse (after crushing) or pulp (after pulverising). The
+stage sets how far a duplicate pair may differ (pulp pairs are held tighter
+than field and coarse pairs) and splits the duplicate charts. A check assay
+of pulps sent to a second laboratory is an operator duplicate split at the
+pulp. QC types belong to the company: every project of it shares them.
+Adding one needs the permission to create data on a project of the company;
+changing one needs the permission to edit all data in the company (or having
+created it); moving one to the Trash needs the permission to manage settings.
+A trashed type leaves the pickers; the QC samples that carry it keep their
+rows. Before a change, say the category and stage you chose and why, and ask
+only when the user's words leave them open.
+
+### Changing QC types through the API
+
+On the records endpoint a QC type is the config model `QCType`
+(grant-context lists it under `writes.config_models`), with the intents
+create, update, retract and restore. A record names any project of the
+company (the type lands in that company) and, on create, a name and a
+category; the split stage only on a duplicate category. Read its describe
+contract first. Retract
+needs `confirm` set to retract after the user's yes; its dry run counts the QC
+samples that carry the type. Every write can be undone, but undoing the one
+that added a type moves it to the Trash: once QC samples carry it, that needs
+the permission to manage settings, as a retract does. The company's types
+are read at `qc-types/`.

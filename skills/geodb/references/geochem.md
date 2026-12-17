@@ -94,11 +94,12 @@ combined value is never computed across sources (where one sample carries
 both for an element, the laboratory value keeps the column and the field
 value comes back beside it, labelled). A reading has no length, so it weighs
 nothing in a length-weighted interval or composite. QC on the gun is judged
-per reading session and reported apart from laboratory QC, never pooled. ODBC
-tables, sample-table exports, maps, the 3D viewer, grade shells and the web
-QAQC pages still show laboratory values only; some web views (the strip log,
-the sample grid, uncomposited sample lists, dashboard counts) already show
-readings, not yet labelled as field XRF.
+per reading session and reported apart from laboratory QC, never pooled. The
+web sample and assay tables, the strip log and the QC pages label field XRF
+and filter Lab / Field XRF / Both; ODBC tables, sample-table exports, maps and
+grade shells show laboratory values only. A session names its instrument (make,
+model, serial), mode and operator. Repeat readings are averaged and field XRF
+is compared with lab pairs (line, R², bias) at read time, never stored.
 
 Whether field XRF is fit for a purpose is the client's call: it is good for
 logging decisions, picking intervals to send to the lab and a downhole
@@ -167,8 +168,46 @@ comes back twice, laboratory first, with the warning `field_xrf_value_on_row`
 with lab or compute anything from laboratory values. `qaqc-verdicts/` judges
 each reading session and reports the two sources separately; a session is
 approved or rejected like a certificate. The `field-xrf/` read returns the
-readings on their own, one row per reading, with their sessions and
-instruments.
+readings on their own, one row per reading, with their sessions (each with
+its instrument, mode and operator), the instruments those sessions name, and takes
+`instrument=` (id, name or serial number).
+
+**The field-XRF sample set IS the XRF table.** Readings live in a drill
+sample set of kind `field_xrf`, under reading sessions (certificates whose
+`source_type` is `field_xrf`); there is no separate XRF table to look for. A
+reading is a point (`depth_from` equal to `depth_to`) or an interval
+(`depth_from` below `depth_to`, a scan along core); both are stored and drawn
+as they are. Reference materials and blanks shot on the gun are QC samples
+under their session, judged per session (`qaqc-verdicts/`), never pooled with
+laboratory QC. Read lab only, field XRF only or both with `source_type`
+(left out: both, labelled).
+
+**Computed for you, never stored.** `field-xrf/averages/` averages repeat
+readings per hole, interval and element (mean of the detected readings, how
+many readings and how many below detection, standard deviation, range, in
+ppm; `repeats_only=true`). `field-xrf/lab-comparison/` pairs readings with
+laboratory values on the same intervals (`pairing_rule` says how) and gives
+per element the pairs, the line `lab = slope x field_xrf + intercept`, R
+squared, n and the mean bias; `corrected=<element>` adds that element's
+readings corrected by its line, labelled `corrected_field_xrf`. Show the fit
+and n before you use a correction, say the readings were corrected, and never
+offer to write a corrected value back: the stored readings stay as measured.
+Which reference values a gun's reference materials are judged against is
+the client's to state; ask when it matters.
+
+### Changing field-XRF instruments through the API
+
+On the records endpoint a field-XRF instrument is the config model
+`FieldInstrument` (grant-context lists it under `writes.config_models`), with
+the intents create, update, retract and restore: a name, make,
+`instrument_model`, `serial_number`, `owner_note`, and `active` (false
+retires it; its sessions keep it). A record names any project of the
+company (the instrument is the company's). A reading session names its
+instrument on a Certificate write: `instrument` (id, name or serial number
+of an existing instrument, never created there), `instrument_mode` and
+`operator`, only on a session whose `source_type` is `field_xrf`. Read the
+describe contracts first, dry run, show the user, write after their yes;
+every write can be undone.
 
 | Index | Formula | Attribution |
 |---|---|---|

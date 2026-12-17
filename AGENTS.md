@@ -17,14 +17,14 @@ and the server disagree, the server is right and the file is a bug: please
 
 ## Connect your AI assistant to geoDB
 
-geoDB has a connector for AI assistants: the remote MCP server at **https://api.geodb.io/mcp** (Streamable HTTP). The person signs in to geoDB from inside their assistant (OAuth) and ticks the projects it may reach; the assistant then works with their own permissions, every call shows in their access log (in geoDB: Settings → Connected AIs & keys → Activity), and they can disconnect at any time. No key to copy.
+geoDB has a connector for AI assistants: the remote MCP server at **https://api.geodb.io/mcp** (Streamable HTTP). The person signs in to geoDB from inside their assistant (OAuth); the assistant then reaches every project they can access and works with their own permissions, every call shows in their access log (in geoDB: Settings → Connected AIs & keys → Activity), and they can disconnect at any time. No key to copy.
 
 **Connector URL:** https://api.geodb.io/mcp
 
 **Claude (claude.ai, Claude Desktop, Cowork, the mobile apps)**
 1. Free, Pro or Max: open Customize → Connectors, choose "+ Add" → "Add custom connector", name it geoDB, paste https://api.geodb.io/mcp, then continue and Add.
 2. Team or Enterprise: an owner adds it once under Organization settings → Connectors → Add → Custom → Web (same URL); each member then finds it under Customize → Connectors and clicks Connect.
-3. Sign in to geoDB when asked and tick the projects the assistant may reach.
+3. Sign in to geoDB when asked and allow the connection.
 4. So Claude's own code can reach geoDB (big tables, photos, files): on a Free, Pro or Max plan, open Settings → Capabilities and turn on "Allow network egress" (under "Code execution and file creation"). On a Team or Enterprise plan only an owner can change it: Organization settings → Capabilities → "Allow network egress to package managers and specific domains", then add api.geodb.io and geodbstorage.blob.core.windows.net (or choose "All domains"); Team plans start at package managers only and Enterprise with it off.
    A Free plan holds one custom connector.
 
@@ -35,7 +35,7 @@ geoDB has a connector for AI assistants: the remote MCP server at **https://api.
 **ChatGPT**
 1. Go to chatgpt.com/plugins, select the plus button, then "Add custom MCP server"; give it a name (geoDB) and a description.
 2. Under Connection, enter https://api.geodb.io/mcp; configure authentication (geoDB signs you in with OAuth), review the risk warning and select "I understand and want to continue", then "Create as a plugin".
-3. Sign in to geoDB, tick the projects, then pick it in a chat (type @).
+3. Sign in to geoDB, allow the connection, then pick it in a chat (type @).
    Your account's or workspace's policies decide whether custom MCP servers are allowed; OpenAI's docs do not list plans for it, so if the option is missing, check with your workspace admin or OpenAI's help. ChatGPT's data-analysis Python environment cannot make web requests or call APIs, so it cannot use a `session_key` or the Python client: ChatGPT works through the connector's own reads and writes. For a whole table, the connector's `export_link` gives you a download link: download the file and upload it to the chat.
 
 **Grok**
@@ -48,7 +48,7 @@ geoDB has a connector for AI assistants: the remote MCP server at **https://api.
 
 Assistants rename their menus often: if a name above differs, follow the assistant's own current help for "custom connector" or "remote MCP server".
 
-Once connected, ask your assistant "What can you see in geoDB?". It reads geoDB's own instructions first, then works through the projects you ticked. For heavy work in its own code sandbox it asks the connector for a `session_key` (one hour), installs the client with `pip install "geodb-client>=0.3.4,<0.4"` and runs the two-line self-test the key comes with. Every write is a dry run first, is sent only after your yes, and can be undone.
+Once connected, ask your assistant "What can you see in geoDB?". It reads geoDB's own instructions first, then works through the projects you can access. For heavy work in its own code sandbox it asks the connector for a `session_key` (one hour), installs the client with `pip install "geodb-client>=0.3.4,<0.4"` and runs the two-line self-test the key comes with. Every write is a dry run first, is sent only after your yes, and can be undone.
 
 Software and vendors without an assistant read geoDB with a key a project owner issues (Project settings → API access grants) — see AGENTS.md in the geodb-protocol repository.
 
@@ -394,7 +394,7 @@ These rules are generated from geoDB's domain guide: the same source the connect
 6. **Say what is withheld.** Rows from a rejected or superseded certificate, assays held back while a project's QAQC approval is pending, and deleted rows are left out of these reads by default; each list's `withheld` counts what its default left out. Before telling the user something is missing, read those counts and say what hid it (a rejected or superseded certificate, a pending approval, a deletion). Ask for the QAQC-withheld rows with `include_excluded=true`: each comes back flagged `excluded` with its `excluded_reason`; quote it to explain an absence, never as a result.
 7. **Read geoDB's QAQC verdicts; never recompute one and present it as geoDB's.** `qc_type` is the QC field, never `sample_type`. If you disagree with a verdict, say so and show why; the verdict stays geoDB's. Never invent a threshold.
 8. **Intercepts are never a grade cutoff you choose.** Propose boundaries the way a geologist draws them and say why; length-weight them (stating coverage below 1.0); report every element asked for; downhole length is not true width.
-9. **Depths are metres.** Every depth, length and elevation is stored and served in metres, whatever unit the project displays; the `*_display` fields and `display_units` carry the project's unit. Quote every depth with its unit, and never read a metre value as feet. On a write, state the unit your numbers ARE IN once per request: `"depth_units": "M"` or `"FT"` (`"elevation_units"` only when elevations are in another unit). geoDB converts, so never multiply them yourself; a number copied from a read is `"M"`. A row's `length_units` is a stored label, never the unit. If a file does not state its unit, ask. The dry run's `units` shows each depth as it will display: show it to the user.
+9. **Depths are metres.** Every depth, length and elevation is stored and served in metres, whatever unit the project displays; the `*_display` fields and `display_units` carry the project's unit. Quote every depth with its unit, and never read a metre value as feet. On a write, state the unit your numbers ARE IN once per request; it covers every row, read rows too (split mixed units): `"depth_units": "M"` or `"FT"` (`"elevation_units"` if elevations differ); geoDB converts, never multiply them. A number copied from a read is `"M"`. `length_units` is a label, never a unit: with no `depth_units` only `M` is accepted. If a file states no unit, ask. Show the user the dry run's `units`: each depth as displayed.
 
 **Sets.** Downhole intervals and samples live in named sets (one logging pass, interpretation or sampling pass each; eight families; structures have none). Within one set in one hole intervals may not overlap (except alteration, veins and mineralization: one mineral / vein type / assemblage per row, so their rows overlap by design); across sets anything goes. Each project has a default set per family (what everyone sees); each person an active set. When a project holds several sets of a kind, ask which one (or all); never merge sets; say which set every answer came from. Before any interval or sample write, ask which set if the user hasn't said, offering: add to an existing set · create a new one · correct rows in one. Derived interpretations go in a new set. Making a set the default needs the user's explicit yes.
 
@@ -428,6 +428,7 @@ Every refusal carries `reason_code` + `remedy`: act on the remedy.
 - `drilling` · Drilling: the programme, drill intercepts, and sampling passes — [`skills/geodb/references/drilling.md`](skills/geodb/references/drilling.md) · `GET /api/v2/guide/drilling/`
 - `geochem` · Lithogeochemistry: indices, element-native screens, pathfinder suites — [`skills/geodb/references/geochem.md`](skills/geodb/references/geochem.md) · `GET /api/v2/guide/geochem/`
 - `geostatistics` · Geostatistics: compositing, declustering, capping and variography — [`skills/geodb/references/geostatistics.md`](skills/geodb/references/geostatistics.md) · `GET /api/v2/guide/geostatistics/`
+- `logging-setup` · "Logging setup: how pick lists read, the logging page's name, pick lists and entries" — [`skills/geodb/references/logging-setup.md`](skills/geodb/references/logging-setup.md) · `GET /api/v2/guide/logging-setup/`
 - `logging-templates` · Logging templates: recreating a customer's own logging sheets in a project — [`skills/geodb/references/logging-templates.md`](skills/geodb/references/logging-templates.md) · `GET /api/v2/guide/logging-templates/`
 - `metal-equivalents` · "Metal equivalents: price decks and the equivalent grade every surface shows" — [`skills/geodb/references/metal-equivalents.md`](skills/geodb/references/metal-equivalents.md) · `GET /api/v2/guide/metal-equivalents/`
 - `odbc-settings` · "ODBC settings: the frame and units connected modelling and GIS tools read" — [`skills/geodb/references/odbc-settings.md`](skills/geodb/references/odbc-settings.md) · `GET /api/v2/guide/odbc-settings/`
@@ -438,6 +439,7 @@ Every refusal carries `reason_code` + `remedy`: act on the remedy.
 - `qaqc` · QAQC: reading geoDB's QC verdicts honestly — [`skills/geodb/references/qaqc.md`](skills/geodb/references/qaqc.md) · `GET /api/v2/guide/qaqc/`
 - `qc-configuration` · "QC configuration: blank limits, duplicate limits, excluded elements and approval" — [`skills/geodb/references/qc-configuration.md`](skills/geodb/references/qc-configuration.md) · `GET /api/v2/guide/qc-configuration/`
 - `reports` · Reports: informal reports, sections, figures, and faithful numbers — [`skills/geodb/references/reports.md`](skills/geodb/references/reports.md) · `GET /api/v2/guide/reports/`
+- `resource-estimation` · Resource estimation: domains, the kriging plan, estimation, validation, simulation and classification — [`skills/geodb/references/resource-estimation.md`](skills/geodb/references/resource-estimation.md) · `GET /api/v2/guide/resource-estimation/`
 - `sets` · Sets: several versions of the same downhole data, side by side — [`skills/geodb/references/sets.md`](skills/geodb/references/sets.md) · `GET /api/v2/guide/sets/`
 - `views` · Views: showing the user their data in 3D, and handing them the link — [`skills/geodb/references/views.md`](skills/geodb/references/views.md) · `GET /api/v2/guide/views/`
 - `water` · Water results: non-detects, the detected and over-range flags, and units — [`skills/geodb/references/water.md`](skills/geodb/references/water.md) · `GET /api/v2/guide/water/`
@@ -626,10 +628,13 @@ and the `write_id` that undoes it.
 **State the unit your depths are in; geoDB converts.** Depths and elevations
 are stored and read in metres, whatever unit the project displays. Send
 `"depth_units": "M"` or `"FT"` on every request that carries a depth
-(`"elevation_units"` only when elevations are in another unit) and never
-multiply the numbers yourself. A number copied from a read is `"M"`, so a row
-read and sent back does not move. A row's `length_units` is a stored label,
-never the unit. If a file does not state its unit, ask; never guess. The dry
+(`"elevation_units"` only when elevations are in another unit; `"GRID"` when
+they are in the project mine grid's own vertical frame, its unit and datum)
+and never multiply the numbers yourself. A number copied from a read is `"M"`, so a row
+read and sent back with `"depth_units": "M"` does not move. A row's
+`length_units` is a label and never converts: with no `depth_units`, a row
+labelled other than `M` is refused. If a file does not state its unit, ask;
+never guess. The dry
 run's `units` shows a few of your numbers as they will display: show the user
 before writing. A `beyond_total_depth` warning often means the unit is wrong.
 
@@ -662,6 +667,16 @@ never a copy of data geoDB already holds. `update` and `retract` (with
 a note the user or the in-app assistant wrote is refused `note_not_yours` — create a new
 note instead, or ask the user to edit theirs at /petra/notes/. Notes stay
 private to the user, and every note write has its Undo.
+
+**Scheduled updates.** The same endpoint saves the user's scheduled updates:
+`model` `ScheduledUpdate`, `create` with their `request` as they said it (not
+expanded: each run's assistant decides what to read), their `time_zone` (ask
+if you do not know it), the `project` and the cadence
+(`describe/ScheduledUpdate/`). geoDB's assistant answers each run as the user
+and, when there is something new, notifies the geoDB app on their phone
+(email if no phone is signed in); each run is billed as their assistant use. `update` changes one, pauses it (`"enabled": false`)
+or runs it soon (`"run_now": true`); `retract` deletes it. Read them at
+`scheduled-updates/`.
 
 **Settings.** The same endpoint changes a project's settings: every model
 grant-context lists under `writes.config_models` (merge settings, colour
@@ -700,19 +715,39 @@ field-note photo …) is a photo with `attach_to={"model": <record type>, "id":
 `attach_drill_box_image` for a `DrillPhoto` box), a laboratory's
 certificate file a document with `upload_document(..., attach_to={"model":
 "Certificate", "id": <certificate id>})` (client 0.3.5+; without the client,
-the same JSON as the multipart field `attach_to`). A project file —
+the same JSON as the multipart field `attach_to`); a document also attaches
+to a `Submittal`, a `DrillCollar`, a `LandHolding`, a `Road`, a `WaterSite`
+or a `WaterQualityCertificate` the same way,
+in that record's own project, and to a company's `Standard` (a CRM's
+certificate or datapack) or `ScheduleOfFees` from any project of that company
+when the person may edit that record (every reader of the record then sees
+the file). A project file —
 raster, DEM, geophysics grid, GeoPackage, archive, 3D mesh (.glb), up to 250 MB —
 goes in blocks straight to STORAGE (`describe/ProjectFile/`;
 `upload_project_file`): a sandbox that may reach only the API host cannot send
 it — run it from the user's machine, allow the storage host, or have the user
 upload it on the web. The file's extension must match its bytes. Each upload is
 answered like a records write, says where to read the file back, and returns a
-`write_id`: Undo moves it to the Trash. As for every write, HTTP 200 does not
+`write_id`: Undo moves it to the Trash. A document, photo or project file
+already stored is moved to the Trash with a `retract` naming its `id` (dry run
+first; records that only reference it stay and are counted); a `restore` of
+that write brings it back. To RENAME a stored photo or document, never
+re-upload it: `update` on `Photo` / `Document` naming its `id` with
+`original_filename` (a document also `title`), dry run first; the write's
+`write_id` undoes it. Only the recorded name changes (the stored file is never
+renamed; the name it downloads under follows). A dry run (`dry_run=true`) of an
+upload spends none of the upload allowance, and a 429's `limit` says which
+limit paused the batch and `detail` when it frees up. As for every write, HTTP 200 does not
 mean it landed: read the row's `status`. Send an `Idempotency-Key` (one fresh
 value per file) with every upload: a large file can time out at the network
 edge AFTER it landed, and a retry with the same key replays the first answer
 instead of storing the file twice (the client's upload_* helpers send one and
-retry under it for you). Each company has a storage limit; an upload past it is
+retry under it for you). In a script that loops over files, derive the key
+from the file (its project, name and content hash), so a re-run sends the same
+keys. A document whose name AND content the project already holds is never
+stored twice either: the row answers with the existing document, warning
+`document_exists` with its id in `duplicate_of` (an `attach_to` is applied to
+it), so re-running a crashed loop is safe. Each company has a storage limit; an upload past it is
 refused `storage_limit_exceeded` and nothing is stored. Tell the user what the
 refusal's message says (the usage, the limit, the price of extra storage and
 where an owner adds it) and send the upload again only once they have made room.
@@ -729,7 +764,9 @@ to check a load; the dry run is the authority. The guide topic
 
 **Projects.** The same endpoint with `model` `Project`, one project per request
 (`describe/Project/`): `create` · `update` (name, description) ·
-`set_coordinate_system` · `set_state` · `retract` (to the Trash) · `restore`.
+`set_coordinate_system` · `set_state` · `retract` (to the Trash) · `restore` ·
+`fetch_terrain` (queues the terrain and imagery download, or with `project_file`
+makes a GeoTIFF already in the project files the terrain; not undoable).
 Each is dry run first and its real request needs the `confirm` that dry run
 returned. A `create` needs `company`: always ask the user which company (a
 create without one lists them), even when only one is listed, and name it in
@@ -1000,7 +1037,7 @@ to do. `offending` names the thing at fault when there is one. Branch on
 
 <!-- BEGIN:reason-codes (generated by scripts/emit_agents.py — do not edit) -->
 
-**264 codes.** Generated from [`errors.json`](errors.json), which is itself generated from the server, so this table cannot fall behind what you will actually be refused with. Match on `reason_code`, never on `detail` prose.
+**269 codes.** Generated from [`errors.json`](errors.json), which is itself generated from the server, so this table cannot fall behind what you will actually be refused with. Match on `reason_code`, never on `detail` prose.
 
 `retry` — **no**: retrying the identical request cannot succeed. **after**: retry once `Retry-After` has elapsed. **maybe**: transient or state-dependent, safe to retry later.
 
@@ -1030,6 +1067,7 @@ to do. `offending` names the thing at fault when there is one. Branch on
 | `choice_not_in_list` | 400 | no | (per row) A value is not in its field's list (a custom field's choices, or the project's list of lithologies, alterations, … for a reference). Lists never grow silently. | GET /api/v2/records/describe/<Model>/ lists the choices; map the value onto one of them, or — after asking the user — resend with "acknowledge": ["create_catalog_entries"] to add a new lithology/alteration/… name to the project's list. |
 | `company_required` | 400 | no | The read is about one company (a company-level table, or scope=company), the credential can read several companies, and the request names none. No read spans companies; `choices` lists them with their projects. | Add company=<id>, or project=<id> to read that project's company (GET /api/v2/grant-context/ lists both). |
 | `confirm_required` | 400 | no | A destructive intent (retract) needs an explicit confirmation in the body. | Confirm with the user, then resend with "confirm": "retract". |
+| `confirmation_required` | 400 | no | Approving geoDB support access from the phone needs the phone's own lock (biometric or passcode) confirmed first. | Confirm it is you with the phone's lock, then send the approve again with confirmed set; a phone with no lock approves on geodb.io. |
 | `constraint_limit_reached` | 400 | no | (per row) A project holds a bounded number of constraint sets, and a set a bounded number of constraints (`offending.limit`). Nothing was written. | Tell the user the limit was reached; remove sets or constraints they no longer need (ask them which), or start a new set. |
 | `crs_geographic` | 400 | no | A geographic CRS (degrees, e.g. EPSG:4326) cannot be a project's working frame; the frame is a projected CRS in metres or feet. | Ask the user which projected CRS (a UTM zone or a State Plane) the project uses and send that EPSG code. |
 | `crs_implausible` | 400 | no | (per row) The coordinates look like degrees of latitude/longitude but the epsg is a projected system in metres or feet, so they would sit near that grid's origin (ruling R-6). The row was NOT stored. | Ask the user which system the coordinates are in. GPS degrees: resend with "epsg": 4326. Numbers that really are in that grid: resend the same row with "acknowledge": ["crs_implausible"] (stored as sent, with a warning). Validate first with "dry_run": true. |
@@ -1047,10 +1085,11 @@ to do. `offending` names the thing at fault when there is one. Branch on
 | `idempotency_key_invalid` | 400 | no | The Idempotency-Key header is longer than 255 characters or contains control characters. | Send a printable key of at most 255 characters (a UUID is ideal). |
 | `intercept_cutoff_refused` | 400 | no | An intercept read named a grade cutoff or threshold. geoDB never chooses intercept boundaries: they are a geologist's judgement, and real intercepts open and close below their own average. | Read the hole's merged grades, propose boundaries and say why, then send them as interval=from:to. |
 | `interval_invalid` | 400 | no | (per row) The interval is impossible: a depth is negative, or depth_from is not less than depth_to (zero length or upside down). Nothing is stored for the row; the rest of the batch goes on. | Check the row's depths with the user (a swapped pair or a sign error is the usual cause), correct them, and resend the row. |
+| `invalid_action` | 400 | no | A support access decision names no known action. | Send action "approve", "approve_view" or "decline" for the request. |
 | `invalid_crs` | 400 | no | (per row) "epsg" is not a known coordinate system, or it disagrees with the SRID inside the geometry. | Send the EPSG code (an integer, e.g. 26911) of the system the coordinates are in, matching the geometry's SRID if it has one. |
 | `invalid_geometry` | 400 | no | (per row) The coordinates or geometry cannot be a place: not numbers, half a pair, off the globe for a degree system, or a geometry that does not parse. The row is never counted as a clean create. | Correct the coordinates named in `offending` (or the epsg they are in) and resend the row; validate first with "dry_run": true. |
 | `invalid_parameter` | 400 | no | A query parameter was present but could not be understood. | Correct the parameter named in `offending` and resend. Dates are ISO 8601 (YYYY-MM-DD or a full timestamp). |
-| `invalid_units` | 400 | no | The request's "depth_units" or "elevation_units" (named in `offending.field`) is not a length unit. Nothing was written. | Send "M" or "FT": the unit the numbers ARE IN, whatever unit the project displays. geoDB converts to stored metres; never multiply them yourself. |
+| `invalid_units` | 400 | no | The request's "depth_units" or "elevation_units" (named in `offending.field`) is not a length unit, or "elevation_units": "GRID" was sent for a project with no mine grid. Nothing was written. | Send "M" or "FT": the unit the numbers ARE IN, whatever unit the project displays ("elevation_units" may also be "GRID" on a project with a mine grid). geoDB converts to stored metres; never multiply them yourself. |
 | `key_shape_conflict` | 400 | no | (per row) Another row of the same request names the same interval (hole and start depth; a structure: hole and depth) of a model whose rows carry an optional type (a vein's type, a mineralization's assemblage, a drill structure's feature type), but one row sends that column and the other omits it. None of these rows was written. | Send the type column on every row of this interval (null means no type), then resend the rows. |
 | `land_area_required` | 400 | no | A land read names one area of interest (or one point); this one named none. The mirror is never read whole. | Send bbox=west,south,east,north, or lat=&lon= (+ radius_m), or polygon=<GeoJSON>, in WGS84 degrees. |
 | `land_area_too_large` | 400 | no | The area of interest is larger than one land read covers (260 km², a radius of at most 8 km). | Read the ground the user is working on: a smaller box or radius, or several reads over the parts that matter. |
@@ -1114,6 +1153,7 @@ to do. `offending` names the thing at fault when there is one. Branch on
 | `session_key_expired` | 401 | no | The session key expired (session keys last one hour) or was retired by newer session keys. The connection (grant) behind it is still valid; only the key needs replacing. | Call your geoDB connection's session_key tool for a fresh key, then retry this same request with the new key. Do this without asking the user: nothing needs their action. A job you started (an export, a dataset load or undo) keeps running: poll it again with the new key and it is found. To avoid this, renew a few minutes before the expires_at the session_key tool returned. |
 | `use_grant_scheme` | 401 | no | The credential was sent under the Bearer scheme; grants authenticate under the Grant scheme. | Send the same token as 'Authorization: Grant <token>'. |
 | `approval_required` | 403 | no | The change raises what the company pays, so the person approves it themselves in the browser; an AI never raises a bill. | Tell the user what it costs from offending.effect (due_today, the new monthly, and the commitment end when it names one), then give them the page in offending.approval_url to do it themselves — or, when the dry run carries offending.approval, its one-time link to approve exactly this change (GET approvals/<id>/ says what became of it). |
+| `approve_on_web` | 403 | no | Approving geoDB support access from a phone needs the geoDB Field app sign-in; this sign-in is not the app's. | Approve the request on geodb.io (web_url is its page), or sign in to the geoDB Field app and approve it there. |
 | `billing_permission_required` | 403 | no | A company's billing (what it pays and its plans' prices; moving a project between plans, or restoring one, which changes what it pays) is for the company owner, a company manager who can make purchases, or geoDB staff. | Ask the company owner to do it, or to turn purchasing on for the user. |
 | `claims_permission_missing` | 403 | no | The person this request acts for may not see this project's claims (land holdings, claim stakes, claim packages and their records). | Ask a project manager for View Claims & Land Holdings on this project, then retry. Nothing else about this access is wrong. |
 | `company_not_allowed` | 403 | no | The person this key acts for cannot create projects in the company named (they are not its owner, a confirmed manager or a member), or it does not exist. | Ask the user which of their companies to use: a create without "company" lists them in offending.companies. |
@@ -1148,6 +1188,7 @@ to do. `offending` names the thing at fault when there is one. Branch on
 | `set_not_owned` | 403 | no | (per row) A vendor key writes only into sets it created or sets the customer ticked for it; this set is neither. | Write into a set this key created or was given, or create a new set ("set": {"name": "<new name>", "create": true}); to write into this one, the project owner must tick it for the key. |
 | `set_not_writable_by_key` | 403 | no | (per row) The set takes no new rows through this key (it is archived). | Ask the user which active set to use, or create a new one. |
 | `storage_limit_exceeded` | 403 | no | (per row) The file would take the company past its storage limit; nothing was stored. The numbers are in `offending` (GB); the message states the usage, the limit, the price of extra storage and where to add it. | Tell the user what the message says: a company owner can add storage where it says (the Add-ons page, at the price it states), or free space by deleting files the company no longer needs (files in the Trash do not count); then send the upload again. |
+| `support_record_permission_required` | 403 | no | The record of geoDB support's access to a company is for the company's owner and company managers. | Ask the company owner or a company manager to read it. |
 | `undo_needs_company_reach` | 403 | no | The write being undone created or changed a record every project of the company shares (a laboratory, method or standard), so it is undone only through a key that reaches every live project of that company; this key no longer does (`offending.company_shared`). It is refused whole, never undone in part. Nothing was changed. | Undo it through a key that reaches every project of the company (the user's own connection, set to cover the whole company), or ask the user to undo it from the geoDB web app. Do not retry with this key. |
 | `use_records_endpoint` | 403 | no | A grant tried to write through a resource path. Records are written through ONE endpoint, POST /api/v2/records/. | POST /api/v2/records/ with {"model": "<Model>", "intent": "create" or "upsert", "records": [...]} — the exact call is in this refusal's `use` key. Validate first with "dry_run": true. |
 | `use_v2` | 403 | no | Access grants read the /api/v2/ surface only. The /api/v1/ tree is not part of the protocol. | Request the same path under /api/v2/. Use an operation from the operation map: GET /api/v2/ (on a connector, api_read path '') lists every operation a key may call, by task; GET /api/v2/grant-context/ lists the projects this credential can read (name one with project=<id>). |
@@ -1269,6 +1310,7 @@ to do. `offending` names the thing at fault when there is one. Branch on
 | `throttled` | 429 | after | The grant's request rate was exceeded. | The work is paused, not failed: everything already accepted is saved and only this request was not taken. Wait for the interval given in the Retry-After header, then resend this request and carry on with the rest of the batch. The body's `limit` names which limit fired (upload count, upload bytes, dry-run count, dry-run bytes, or the key's overall rate) and its `detail` when it frees up. Prefer ?modified_since= incremental pulls over repeated full pulls. |
 | `record_busy` | 503 | after | Another write (for example a large import being checked) was holding records this request changes, so it stopped after a few seconds instead of waiting. Nothing of the request was saved. | Send the same request again in a minute (the field app does this by itself; the `Retry-After` header gives the seconds). |
 | `scanner_unavailable` | 503 | after | The file could not be checked for malware just now, so it was not stored. Nothing is wrong with the file. | Send the same upload again in a minute (the Retry-After header says when). |
+| `text_layer_unreadable` | 503 | after | The text this document already has could not be read just now, so nothing was written (writing would have replaced the pages and their earlier versions). | Send the same write again in a minute. If it keeps failing, report it. |
 | `writes_switched_off` | 503 | maybe | Writes through AI connections are switched off on the server: a billing approval cannot be made or used now, and a dataset job accepted before the switch did not run; a write already running finished the member it was on and stopped before the next (the members before it stay landed, under the answer's one undo). | Tell the user that writing through AI connections is paused on the server right now and that nothing more was written. Send the same request again later: a write lands only what has not landed yet. |
 
 <!-- END:reason-codes -->

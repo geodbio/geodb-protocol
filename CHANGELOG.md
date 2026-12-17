@@ -1,5 +1,22 @@
 # Changelog
 
+## Regenerated 2026-12-17 from deployed geoDB `81a5333f5` (release #116): support access record, document text layers, mine-grid elevations, two guide topics (`protocol_version` unchanged)
+
+Regenerated with prod's flags (MCP + READS + WRITES on, MCP_STAFF_ONLY off) and `--publish-write-profile`.
+ADDITIVE: no route, field or code was removed, `protocol_version` stays 0.3.5 and the client pin is unchanged
+(`geodb-client>=0.3.4,<0.4`), so no client release goes with it. Also carries releases #108 to #115, whose Skill
+and guide regen was owed. `modelling/ENGINES.md` keeps the 0.2.0 ensemble timings (the server copy still lacks them).
+
+- **New read `GET /api/v2/support-access/`** (`support_access_retrieve`, a geoDB extension): the record of geoDB
+  support's access to a company (requests, decisions, what was done), for the company's owner and managers.
+- **Document text by page:** a document's text layer can be written page by page with earlier versions kept;
+  `text_history` on the document read returns them.
+- **Mine-grid elevations:** `"elevation_units": "GRID"` is accepted on a project with a calibrated mine grid.
+- **Five new refusals:** `approve_on_web`, `support_record_permission_required` (403), `confirmation_required`,
+  `invalid_action` (400) and `text_layer_unreadable` (503, retry after). **One new per-row warning:**
+  `document_same_content` (the document is stored; the project already holds one with identical content).
+- **Skill:** two new references (`logging-setup`, `resource-estimation`) and refreshed teaching across 14 others.
+
 ## Regenerated 2026-11-22 from deployed geoDB `af6b9bf21` (release #56): mesh layers in a project's 3D, local-grid unit wording (`protocol_version` unchanged)
 
 Regenerated with prod's flags (MCP + READS + WRITES on, MCP_STAFF_ONLY off) and `--publish-write-profile`.

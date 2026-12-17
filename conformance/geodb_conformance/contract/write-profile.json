@@ -679,8 +679,8 @@
     },
     "invalid_units": {
       "http": 400,
-      "meaning": "The request's \"depth_units\" or \"elevation_units\" (named in `offending.field`) is not a length unit. Nothing was written.",
-      "remedy": "Send \"M\" or \"FT\": the unit the numbers ARE IN, whatever unit the project displays. geoDB converts to stored metres; never multiply them yourself.",
+      "meaning": "The request's \"depth_units\" or \"elevation_units\" (named in `offending.field`) is not a length unit, or \"elevation_units\": \"GRID\" was sent for a project with no mine grid. Nothing was written.",
+      "remedy": "Send \"M\" or \"FT\": the unit the numbers ARE IN, whatever unit the project displays (\"elevation_units\" may also be \"GRID\" on a project with a mine grid). geoDB converts to stored metres; never multiply them yourself.",
       "retry": "no"
     },
     "key_shape_conflict": {
@@ -1199,6 +1199,12 @@
       "remedy": "Tell the user; send the coarser source named in offending.coarser_source, or leave data_source out so geoDB picks for the area.",
       "retry": "no"
     },
+    "text_layer_unreadable": {
+      "http": 503,
+      "meaning": "The text this document already has could not be read just now, so nothing was written (writing would have replaced the pages and their earlier versions).",
+      "remedy": "Send the same write again in a minute. If it keeps failing, report it.",
+      "retry": "after"
+    },
     "tier_not_offered": {
       "http": 409,
       "meaning": "That plan is not offered for this company's projects (a single-price plan offers Drilling and Frozen; the per-project plans offer Holding, Field and Drilling; Frozen is a hold geoDB applies).",
@@ -1450,6 +1456,11 @@
     "document_exists": {
       "meaning": "This project already holds a live document with the same file name and exactly the same content: nothing new was stored, and the row answers with that document (`id`, `duplicate_of`). An `attach_to` was applied to it.",
       "remedy": "Nothing to redo: use the existing document. A re-run of the same file is always answered this way. A different version uploads normally; to keep two copies of identical content, give the second one a different file name.",
+      "retry": "no"
+    },
+    "document_same_content": {
+      "meaning": "The document was stored as a new document, but this project already holds a live document with exactly the same content under another file name (`same_content_as`: its id).",
+      "remedy": "Tell the user. If it is the same file, the new copy can go to the Trash (retract it); if both names are wanted, nothing to do.",
       "retry": "no"
     },
     "dsr_core_size_differs": {
