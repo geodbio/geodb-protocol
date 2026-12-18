@@ -115,6 +115,24 @@ CAVEAT = ('An interpolated solid for visualisation, made by potential-field krig
 BASE = os.environ.get('GEODB_BASE_URL', 'https://api.geodb.io').rstrip('/')
 SNAPSHOT_INDEX = 'inputs.json'
 GRID_FIELDS = ['crs_epsg', 'origin_x', 'origin_y', 'rotation_degrees']
+#: A calibrated mine grid's definition, as ``coordinate-system/`` states it
+#: (``frame`` ``mine_grid``): what fingerprints a mine grid instead.
+MINE_GRID_FIELDS = ['frame', 'target_epsg', 'affine', 'z_scale', 'zoff', 'xy_unit', 'z_unit', 'z_to_xy']
+
+
+def grid_fields(row):
+    """The fields that define ``row``'s grid (a mine grid states its own)."""
+    return MINE_GRID_FIELDS if (row or {}).get('frame') == 'mine_grid' else GRID_FIELDS
+
+
+def refuse_mixed_units(row):
+    """A mine grid whose Z unit is not its XY unit (``z_to_xy`` != 1): this
+    recipe measures distances and angles in the frame as served, so it would
+    mix units. It stops, saying so, rather than fit a wrong model."""
+    if (row or {}).get('frame') == 'mine_grid' and abs(float(row.get('z_to_xy') or 1.0) - 1.0) > 1e-9:
+        raise SystemExit('This project\'s mine grid states Z in another unit than X and Y (z_to_xy '
+                         f'{float(row["z_to_xy"]):.6g}); this recipe does not yet put them in one unit, so '
+                         'nothing was built. Tell the user.')
 LITH_FIELDS = ['id', 'bhid', 'depth_from', 'depth_to', 'xyz_from', 'xyz_to', 'lithology']
 STRUCTURE_FIELDS = ['id', 'bhid', 'depth_at', 'xyz_at', 'dip', 'dip_direction', 'feature_type']
 LOG = []
@@ -486,12 +504,16 @@ def pull_inputs(p, snapshot=None):
             raise SystemExit('The snapshot holds other pulls than this recipe makes; nothing was built.')
         for item, done in zip(inputs, recorded, strict=True):
             item.update({k: done[k] for k in ('filters', 'rows', 'fingerprint', 'pulled_at', 'snapshot') if k in done})
+        inputs[0]['fields'] = grid_fields(pulls[0][0] if pulls[0] else None)
+        refuse_mixed_units(pulls[0][0] if pulls[0] else None)
         texts = [row_texts(rows, item['fields']) for rows, item in zip(pulls, inputs, strict=True)]
     else:
         grid = api(f'projects/{project}/coordinate-system/').get('coordinate_system')
         if not grid:
             raise SystemExit('This project has no local grid a solid can be placed in. Tell the user; nothing '
                              'was built.')
+        inputs[0]['fields'] = grid_fields(grid)
+        refuse_mixed_units(grid)
         pulled = [[grid], pull('drill-lithologies/', **lith_filters), pull('drill-structures/', project_id=project)]
         texts = []
         for item, rows in zip(inputs, pulled, strict=True):

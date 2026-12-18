@@ -244,6 +244,14 @@ def read_snapshot(folder):
 
 #: The fields of each pull this recipe uses (and so fingerprints).
 GRID_FIELDS = ['crs_epsg', 'origin_x', 'origin_y', 'rotation_degrees']
+#: A calibrated mine grid's definition, as ``coordinate-system/`` states it
+#: (``frame`` ``mine_grid``): what fingerprints a mine grid instead.
+MINE_GRID_FIELDS = ['frame', 'target_epsg', 'affine', 'z_scale', 'zoff', 'xy_unit', 'z_unit', 'z_to_xy']
+
+
+def grid_fields(row):
+    """The fields that define ``row``'s grid (a mine grid states its own)."""
+    return MINE_GRID_FIELDS if (row or {}).get('frame') == 'mine_grid' else GRID_FIELDS
 SAMPLE_FIELDS = ['id', 'name', 'bhid', 'depth_from', 'depth_to', 'xyz_from', 'xyz_to', 'set_id']
 VALUE_FIELDS = ['sample_type', 'sample_id', 'sample_name', 'excluded', 'value', 'units', 'below_detection',
                 'detection_limit']
@@ -284,12 +292,14 @@ def pull_inputs(p, snapshot=None):
             raise SystemExit('The snapshot holds other pulls than this recipe makes; nothing was built.')
         for item, done in zip(inputs, recorded, strict=True):
             item.update({k: done[k] for k in ('filters', 'rows', 'fingerprint', 'pulled_at', 'snapshot') if k in done})
+        inputs[0]['fields'] = grid_fields(pulls[0][0] if pulls[0] else None)
         texts = [row_texts(rows, item['fields']) for rows, item in zip(pulls, inputs, strict=True)]
     else:
         grid = api(f'projects/{project}/coordinate-system/').get('coordinate_system')
         if not grid:
-            raise SystemExit('This project has no local grid a mesh can be placed in (no located data yet, or a '
-                             'custom calibrated mine grid). Tell the user; nothing was built.')
+            raise SystemExit('This project has no local grid a mesh can be placed in (no located data yet). '
+                             'Tell the user; nothing was built.')
+        inputs[0]['fields'] = grid_fields(grid)
         pulled = [[grid], pull_samples(sample_filters), pull('assay-results/', **value_filters)]
         texts = []
         for item, rows in zip(inputs, pulled, strict=True):
@@ -413,6 +423,11 @@ def values_check(assumed):
                        f'left out (units known: {", ".join(sorted(TO_PPM))}); ' if unknown else
                        'every value is in a known unit; ')
                       + f'{assumed["merged"]} samples had several results (one kept by merge_strategy)'}
+
+
+def _z_scaled(xyz, factor):
+    """``xyz`` with Z times ``factor`` (None stays None)."""
+    return None if xyz is None else [xyz[0], xyz[1], xyz[2] * factor]
 
 
 def composites(p, samples, grades):
@@ -938,6 +953,14 @@ def main(argv):
                        'filters': {'project': p['project'], 'id': p['variogram_run']},
                        'fingerprint': p['variogram_fingerprint']})
     grades, assumed = sample_grades(p, values)
+    # On a mine grid whose Z unit is not its XY unit (z_to_xy != 1), solve in
+    # one physical unit (Z x z_to_xy, as the 3D page draws it) and write the
+    # mesh back in the served frame (Z / z_to_xy): an interpolation in mixed
+    # units would weigh vertical distances wrongly.
+    z_to_xy = float(grid.get('z_to_xy') or 1.0) if grid.get('frame') == 'mine_grid' else 1.0
+    if z_to_xy != 1.0:
+        samples = [{**s, 'xyz_from': _z_scaled(s['xyz_from'], z_to_xy), 'xyz_to': _z_scaled(s['xyz_to'], z_to_xy)}
+                   for s in samples]
     points, composite_values, scale = composites(p, samples, grades)
     if len(composite_values) < 4:
         raise SystemExit(f'Only {len(composite_values)} composites carry a {p["element"]} value on positioned '
@@ -951,8 +974,15 @@ def main(argv):
                          f'{composite_values.min():.4g} to {composite_values.max():.4g}. Ask the user for a cutoff '
                          f'inside that range. Nothing was built.')
     faces, volume = outward(vertices, faces)
-    glb = write_glb(vertices, faces, p['color'])
-    unit = 'feet' if scale > 2 else 'metres'
+    served = vertices if z_to_xy == 1.0 else vertices * np.array([1.0, 1.0, 1.0 / z_to_xy])
+    glb = write_glb(served, faces, p['color'])
+    if grid.get('frame') == 'mine_grid':
+        # The GLB holds the served frame: X / Y in xy_unit, Z in z_unit (they
+        # can differ). The checks above ran on the isotropic copy (XY units).
+        xy_u, z_u = grid.get('xy_unit') or 'grid units', grid.get('z_unit') or 'grid units'
+        unit = (xy_u if xy_u == z_u else f'{xy_u} XY, {z_u} Z')[:30]
+    else:
+        unit = 'feet' if scale > 2 else 'metres'
     checks = run_checks(p, vertices, faces, volume, points, composite_values, field, origin, cell, level, glb,
                         unit, scale)
     checks.append(values_check(assumed))
@@ -965,7 +995,7 @@ def main(argv):
     mesh_sha256 = hashlib.sha256(glb).hexdigest()
     say(f'output {file_name}: {len(faces):,} triangles, sha256 {mesh_sha256}')
     outputs = [{'file': file_name, 'sha256': mesh_sha256, 'role': 'mesh',
-                'frame': 'project_local_grid', 'up': 'Z', 'length_unit': unit,
+                'frame': grid.get('frame') or 'project_local_grid', 'up': 'Z', 'length_unit': unit,
                 # What the run found on the way (facts of this output, not settings).
                 'triangles': int(len(faces)), 'volume': round(volume), 'composites': int(len(composite_values)),
                 'points_solved': int(len(solved)), 'grid_cell': round(cell, 4), 'assumed': assumed,

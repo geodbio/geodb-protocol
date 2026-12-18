@@ -296,7 +296,7 @@
     "block_model_crs_mismatch": {
       "http": 409,
       "meaning": "(per row) The block model is stated to be in another coordinate system than the project's; a block model is drawn in the project's own system for now.",
-      "remedy": "Export the model in the project's coordinate system (read projects/<id>/coordinate-system/ for its EPSG), upload it and draw that file.",
+      "remedy": "Export the model in the project's coordinate system (read projects/<id>/coordinate-system/ for its EPSG; on a calibrated mine grid, the mine grid's own coordinates with crs_epsg 0), upload it and draw that file.",
       "retry": "no"
     },
     "block_model_duplicate_cells": {
@@ -415,8 +415,8 @@
     },
     "constraint_frame_unavailable": {
       "http": 409,
-      "meaning": "(per row) The project has no local grid a constraint can be placed in: it uses a custom calibrated mine grid (which geoDB does not yet state in a form a point can be placed in), or it has no located data yet so no grid exists.",
-      "remedy": "Tell the user constraints cannot be placed on this project yet. On a project with no data, add located records (drill collars) first, then read projects/<id>/coordinate-system/ and place the points in that grid.",
+      "meaning": "(per row) The project has no local grid a constraint can be placed in: it has no located data yet, so no grid exists, or its custom mine grid is not calibrated yet.",
+      "remedy": "Tell the user constraints cannot be placed on this project yet. On a project with no data, add located records (drill collars) first; on a custom mine grid, calibrate it in the project's coordinate system settings; then read projects/<id>/coordinate-system/ and place the points in that grid.",
       "retry": "no"
     },
     "constraint_limit_reached": {
@@ -721,8 +721,8 @@
     },
     "mesh_frame_unavailable": {
       "http": 409,
-      "meaning": "(per row) The project has no local grid a mesh can be placed in: it uses a custom calibrated mine grid (which geoDB does not yet state in a form a mesh can be built in), or it has no located data yet so no grid exists.",
-      "remedy": "Tell the user the mesh cannot be drawn on this project yet. On a project with no data, add located records (drill collars) first, then read projects/<id>/coordinate-system/ and build the mesh in that grid. On a custom mine grid nothing you send can be placed: keep the file as a project file and say so.",
+      "meaning": "(per row) The project has no local grid a mesh can be placed in: it has no located data yet, so no grid exists, or its custom mine grid is not calibrated yet.",
+      "remedy": "Tell the user the mesh cannot be drawn on this project yet. Add located records (drill collars) first, or, on a custom mine grid, calibrate it in the project's coordinate system settings; then read projects/<id>/coordinate-system/ and build the mesh in that grid.",
       "retry": "no"
     },
     "mesh_not_glb": {

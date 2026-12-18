@@ -379,7 +379,7 @@
           "frame": {
             "type": "string",
             "maxLength": 50,
-            "description": "For a mesh: \"project_local_grid\"."
+            "description": "For a mesh: the `frame` the project's coordinate system names: \"project_local_grid\", or \"mine_grid\" on a calibrated mine grid."
           },
           "up": {
             "type": "string",

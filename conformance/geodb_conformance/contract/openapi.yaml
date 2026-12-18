@@ -17268,13 +17268,16 @@ paths:
     get:
       operationId: projects_coordinate_system_retrieve
       description: 'The project''s local grid: its EPSG (`crs_epsg`, also under the
-        name the Project `set_coordinate_system` write takes, `base_epsg`; null for
-        a custom grid), origin and rotation, the proj4 string derived from them, and
-        the length units. A row''s `crs_*` copies are in the project''s display CRS,
-        `crs_copies_epsg`, which may differ. `authoritative` says which field to trust
-        and `inconsistencies` lists any field that contradicts another. Point list
-        rows do not repeat it (a record by id does). The native `latitude` / `longitude`
-        of a row are in that ROW''s own `epsg`, never this one.'
+        name the Project `set_coordinate_system` write takes, `base_epsg`), origin
+        and rotation, the proj4 string derived from them, and the length units. On
+        a calibrated mine grid it is the mine grid instead (`frame` `mine_grid`):
+        its affine into `target_epsg`, its vertical frame (`z_scale`, `zoff`), `xy_unit`,
+        `z_unit` and `z_to_xy`. Null when the project has no grid yet. A row''s `crs_*`
+        copies are in the project''s display CRS, `crs_copies_epsg`, which may differ.
+        `authoritative` says which field to trust and `inconsistencies` lists any
+        field that contradicts another. Point list rows do not repeat it (a record
+        by id does). The native `latitude` / `longitude` of a row are in that ROW''s
+        own `epsg`, never this one.'
       summary: A project's coordinate system
       parameters:
       - in: path
@@ -18145,7 +18148,7 @@ paths:
     get:
       operationId: qaqc_verdicts_retrieve
       description: |-
-        geoDB judges every QC reading (standard, blank, duplicate) with ONE engine — the one behind each certificate's QAQC page. This returns its verdicts: one row per reading with `status` (`pass` / `warn` / `fail` / `unknown` — `unknown` means no acceptance criterion resolved, which is neither a pass nor a fail), the measured and expected values, the Z-score and bias for standards (null on a reading reported below detection — the -1 is not a number; `z_score_reason` says why and the verdict stands), the detection-limit guard and the threshold that judged it (`threshold_source`, `threshold_reason`); plus, per certificate, the pass rates — each category counted `passed` / `warned` / `failed` (`failed` is fail verdicts only; a warn is not a pass, so `pass_rate` = passed over all three) — how many readings could be judged (`evaluability`) and the stored review decision (`approval`). Report these; never recompute a pass rate yourself — if you disagree with a verdict, say so and show why.
+        geoDB judges every QC reading (standard, blank, duplicate) with ONE engine — the one behind each certificate's QAQC page. This returns its verdicts: one row per reading with `status` (`pass` / `warn` / `fail` / `unknown` — `unknown` means no acceptance criterion resolved, which is neither a pass nor a fail), the measured and expected values, the Z-score and bias for standards (null on a reading reported below detection — the -1 is not a number; `z_score_reason` says why and the verdict stands; null too on a reading the lab flagged OVER the method's upper limit, which is never judged: `over_range` says whether the ore-grade finish on the same sample is scored instead, named in `over_range_finish`, or the reading needs one), the detection-limit guard and the threshold that judged it (`threshold_source`, `threshold_reason`); plus, per certificate, the pass rates — each category counted `passed` / `warned` / `failed` (`failed` is fail verdicts only; a warn is not a pass, so `pass_rate` = passed over all three) — how many readings could be judged (`evaluability`) and the stored review decision (`approval`). Report these; never recompute a pass rate yourself — if you disagree with a verdict, say so and show why.
 
         Without `certificate`, the project's most recent certificates are read (up to 25). Certificates whose QAQC review REJECTED them (or a re-assay SUPERSEDED them) are left out of that population by default and listed under `withheld.certificates` with the reason — so a pass rate here is a pass rate over the certificates in use. Name a certificate, or send `include_rejected=true`, to read one. `group_by=standard` summarises standards per CRM, element, method comparability and unit.
 
@@ -35449,9 +35452,14 @@ components:
           type: string
           nullable: true
           description: Additional notes about this specific mineral occurrence
+        style:
+          type: string
+          readOnly: true
+          nullable: true
       required:
       - id
       - mineral
+      - style
       additionalProperties: false
     MineralNested:
       type: object

@@ -156,6 +156,24 @@ CAVEAT = ('A fitted variogram of drill composites, an interpretation for review.
 BASE = os.environ.get('GEODB_BASE_URL', 'https://api.geodb.io').rstrip('/')
 SNAPSHOT_INDEX = 'inputs.json'
 GRID_FIELDS = ['crs_epsg', 'origin_x', 'origin_y', 'rotation_degrees']
+#: A calibrated mine grid's definition, as ``coordinate-system/`` states it
+#: (``frame`` ``mine_grid``): what fingerprints a mine grid instead.
+MINE_GRID_FIELDS = ['frame', 'target_epsg', 'affine', 'z_scale', 'zoff', 'xy_unit', 'z_unit', 'z_to_xy']
+
+
+def grid_fields(row):
+    """The fields that define ``row``'s grid (a mine grid states its own)."""
+    return MINE_GRID_FIELDS if (row or {}).get('frame') == 'mine_grid' else GRID_FIELDS
+
+
+def refuse_mixed_units(row):
+    """A mine grid whose Z unit is not its XY unit (``z_to_xy`` != 1): this
+    recipe measures distances and angles in the frame as served, so it would
+    mix units. It stops, saying so, rather than fit a wrong variogram."""
+    if (row or {}).get('frame') == 'mine_grid' and abs(float(row.get('z_to_xy') or 1.0) - 1.0) > 1e-9:
+        raise SystemExit('This project\'s mine grid states Z in another unit than X and Y (z_to_xy '
+                         f'{float(row["z_to_xy"]):.6g}); this recipe does not yet put them in one unit, so '
+                         'nothing was built. Tell the user.')
 SAMPLE_FIELDS = ['id', 'name', 'bhid', 'depth_from', 'depth_to', 'xyz_from', 'xyz_to', 'set_id']
 VALUE_FIELDS = ['sample_type', 'sample_id', 'sample_name', 'excluded', 'value', 'units', 'below_detection',
                 'detection_limit']
@@ -1080,12 +1098,16 @@ def pull_inputs(p, snapshot=None):
             raise SystemExit('The snapshot holds other pulls than this recipe makes; nothing was built.')
         for item, done in zip(inputs, recorded, strict=True):
             item.update({k: done[k] for k in ('filters', 'rows', 'fingerprint', 'pulled_at', 'snapshot') if k in done})
+        inputs[0]['fields'] = grid_fields(pulls[0][0] if pulls[0] else None)
+        refuse_mixed_units(pulls[0][0] if pulls[0] else None)
         texts = [row_texts(rows, item['fields']) for rows, item in zip(pulls, inputs, strict=True)]
     else:
         grid = api(f'projects/{project}/coordinate-system/').get('coordinate_system')
         if not grid:
-            raise SystemExit('This project has no local grid (no located data yet, or a custom calibrated mine '
-                             'grid). Tell the user; nothing was built.')
+            raise SystemExit('This project has no local grid (no located data yet). Tell the user; nothing '
+                             'was built.')
+        inputs[0]['fields'] = grid_fields(grid)
+        refuse_mixed_units(grid)
         pulled = [[grid], pull_samples(inputs[1]['filters']), pull('assay-results/', **inputs[2]['filters'])]
         if p['domain_file']:
             pulled.append(read_domain_file(p['domain_file'], p['domain_column']))

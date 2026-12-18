@@ -52,8 +52,15 @@ running more.
    subtract `origin_x` / `origin_y` (dx, dy), turn them clockwise by
    `rotation_degrees` (r): x = dx cos r + dy sin r, y = -dx sin r + dy cos r.
    Z is the elevation (served in metres) in the grid's unit: inside the mesh
-   file is the one place you convert. A project with no grid, or a custom
-   calibrated mine grid (that read answers `null`), cannot take a mesh yet.
+   file is the one place you convert. On a calibrated mine grid that read
+   answers `frame` `mine_grid`: the frame is the mine grid's own X, Y and Z,
+   exactly as `xyz_from` / `xyz_to` are served, X and Y in `xy_unit`, Z in
+   `z_unit` (they can differ). Write Z as served: the 3D page scales it by
+   `z_to_xy` itself; to interpolate a shape, multiply Z by `z_to_xy`, solve,
+   then divide it back. `affine` and `z_scale` / `zoff` take a grid point OUT
+   to `target_epsg` (E = s11 x + s12 y + xoff, N = s21 x + s22 y + yoff,
+   metres = z z_scale + zoff); invert them to bring a point in. A project
+   with no grid yet (that read answers `null`) cannot take a mesh.
 5. **One self-contained `.glb`:** vertex positions written as computed, no
    node transforms, nothing outside the file. Plain geometry only: no
    compression (Draco), no image textures, no instancing; colour it with
@@ -253,8 +260,8 @@ limits.
 6. **Refusals and warnings carry their remedy.** A refused file
    (`mesh_not_glb`, `mesh_too_large`, `mesh_too_many_triangles`,
    `mesh_not_self_contained`, `mesh_extension_unsupported`, `mesh_empty`):
-   fix it and upload again. `mesh_frame_unavailable`: this project cannot
-   take a mesh yet; tell the user. A warning keeps the layer but says it is
+   fix it and upload again. `mesh_frame_unavailable`: this project has no
+   grid yet (no located data), or its mine grid is not calibrated yet; tell the user. A warning keeps the layer but says it is
    probably misplaced: `mesh_outside_project` (map coordinates, not the local
    grid), `mesh_elevation_mismatch` (a Y-up export) or
    `mesh_placement_unchecked` (node transforms or no bounds in the file); fix
@@ -554,7 +561,9 @@ as it is, reads one regular grid from it, draws it, and keeps its versions;
 it estimates nothing.
 
 1. **Write the table** as CSV or Parquet with one row per block, in the
-   project's own coordinate system (its base EPSG; Z in its length unit),
+   project's own coordinate system (its base EPSG; Z in its length unit; on a
+   calibrated mine grid, the mine grid's own coordinates with Z in its
+   `z_unit`, `crs_epsg` 0),
    one block size, centroids on the grid, axes east / north / up. Name the
    columns XC, YC, ZC and XINC, YINC, ZINC, or send `columns` and
    `block_size`; `null_values` names a no-value word such as `-99`. Write a

@@ -253,11 +253,18 @@
               "null"
             ],
             "description": "Additional notes about this specific mineral occurrence"
+          },
+          "style": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "id",
-          "mineral"
+          "mineral",
+          "style"
         ],
         "additionalProperties": false
       }
