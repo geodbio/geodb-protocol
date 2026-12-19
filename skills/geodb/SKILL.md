@@ -198,9 +198,12 @@ win, ask the user, then send `upsert` (or `update`): only the fields you send
 change, and the old values are kept for Undo. A long-form record's values
 (an assay's results, a method's limits, a standard's certified values):
 an `upsert` ADDS a value a stored record lacks (Undo removes exactly it);
-overwriting a stored assay or water result needs `"acknowledge":
-["replace_values"]`; correct one value with `update` (guide topic
-`assay-values`). An assay row onto a sample whose record another
+overwriting a stored assay or water result of the SAME certificate needs
+`"acknowledge": ["replace_values"]`; correct one value with `update` (guide
+topic `assay-values`). A value from ANOTHER certificate for the same sample,
+method and element is a lab re-run: both are kept, the newer analysis is the
+reported one, and the row warns `rerun_kept` (no acknowledgement; tell the
+user). An assay row onto a sample whose record another
 certificate holds is refused `other_certificate_row` with the evidence: a
 re-assay, or a reused sample number (two samples on one record)? Show the
 user and ask (guide topic `assays`); send `"acknowledge":

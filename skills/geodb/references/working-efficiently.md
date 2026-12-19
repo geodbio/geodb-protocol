@@ -99,6 +99,7 @@ one to the user. The list, from the server's own registry:
 - `depth_units_implausible` (warning): Depths run past the hole's total depth — the mislabeled-units signature (feet under a metres header).
 - `duplicate_parent_other_hole` (warning): The field duplicate was saved, but its parent sample is in a different hole from the hole the duplicate sits in (its inserted-after sample, its own hole, or the samples numbered next to it).
 - `other_certificate_merge` (warning): Acknowledged ("other_certificate_row"): this certificate's values land on a sample row another certificate holds, as one sample on two certificates.
+- `rerun_kept` (warning): This certificate's value met a stored value of the same sample, method and element from ANOTHER certificate: a lab re-run.
 - `survey_dogleg` (warning): The survey station bends the hole more than 20° per 30 m from its nearest station (ruling R-v4-2) — usually a typo, or magnetic and grid azimuths mixed.
 - `weight_not_physical` (warning): The sample's dry weight is not above its wet weight.
 

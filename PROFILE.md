@@ -157,7 +157,7 @@ Whole tables, built in the background, as GeoParquet / Parquet / CSV. One POST i
 | `exports_retrieve` | `GET /api/v2/exports/{job_id}/` | Poll an export job |
 | `exports_download_retrieve` | `GET /api/v2/exports/{job_id}/download/` | Download a finished export |
 
-## geoDB extensions — 207 operations
+## geoDB extensions — 211 operations
 
 Supported, project-scoped, and outside the contract. Read them freely against geoDB; do not expect them from another implementation.
 
@@ -171,13 +171,13 @@ Supported, project-scoped, and outside the contract. Read them freely against ge
 | Drill Intervals | 20 | The `*-sets` logging-run groupings and the interval-type lookups — a geoDB organisational concept, not a measurement. |
 | Files | 12 | Project files, their raster map tiles, and elevation data. |
 | Geophysics | 2 | Geophysical survey acquisition metadata. The bulk data itself travels as STAC assets, which ARE core. |
-| Grant | 14 |  |
+| Grant | 17 |  |
 | Guide | 4 |  |
 | Land Holdings | 7 | Mineral claims and other land holdings. A project chooses how much of this a grant may read. |
 | Map Layers | 8 | Vector layers, their features, and roads. |
 | Photos | 6 | Core photography and general project photographs. |
 | Public Land | 7 |  |
-| Quality Control | 11 | Certified reference materials, QC type lookups, and a project's QA/QC protocol and its status. |
+| Quality Control | 12 | Certified reference materials, QC type lookups, and a project's QA/QC protocol and its status. |
 | Samples | 7 | Fixed-length compositing of drill samples, and the assigned-to-a-user work queue. |
 | Surface Geology | 22 | Geology mapped at surface, plus the lookup vocabulary behind it (lithologies, alterations, minerals, formations, textures, vein types, field notes). |
 | Water | 10 | Water monitoring sites and the samples taken at them. |

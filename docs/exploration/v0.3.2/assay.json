@@ -393,6 +393,39 @@
       ],
       "description": "`trashed`: the assay's sample is in the Trash — the assay is kept and re-links on restore; a list leaves such assays out unless `include_trashed_samples=true`, a read by id returns it. Leave it out of statistics."
     },
+    "reruns": {
+      "type": "array",
+      "description": "Lab re-runs kept beside the reported values: another certificate's value for the same element and method (empty: none). The reported value is the one in the assay's results; every export, map and grade uses it. To report another, update the assay with `reported_certificate`.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "method_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "element": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "above_det_limit": {
+            "type": "boolean"
+          },
+          "certificate_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
     "laboratory": {
       "type": [
         "object",

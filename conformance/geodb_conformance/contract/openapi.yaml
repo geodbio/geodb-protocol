@@ -3124,6 +3124,232 @@ paths:
                 type: integer
       summary: Get one of the column presentation
       x-geodb-extension: true
+  /api/v2/company-documents/:
+    get:
+      operationId: company_documents_retrieve
+      description: 'Documents filed ONCE for the whole company (policies, rate sheets,
+        standard procedures). Readable by every active member of the company, through
+        a person''s key that covers at least one of the company''s projects. Fetch
+        a file at its `file_url` WITH the key. Changes: upload on documents/ with
+        `company` and no project; rename / retract / restore through records/ (`model:
+        CompanyDocument`), a company manager only.'
+      summary: A company's company-wide documents
+      parameters:
+      - in: query
+        name: company
+        schema:
+          type: string
+        description: The company whose company-wide documents to read, by its id or
+          its exact name. Optional when this key reads one company only.
+      tags:
+      - Grant
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDocuments'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/company-documents/{id}/:
+    get:
+      operationId: company_documents_retrieve_2
+      description: |-
+        A GET-only, SHIP-DARK read over one readable project.
+
+        ``protocol_reads_dark`` keeps the view out of the grant surface (gate,
+        schema discovery, published spec) while the flag is off; the route itself
+        does not resolve then either (``api.dark_reads.darken``).
+      summary: One company-wide document
+      parameters:
+      - in: query
+        name: company
+        schema:
+          type: string
+        description: The company whose company-wide documents to read, by its id or
+          its exact name. Optional when this key reads one company only.
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Grant
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDocumentRow'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/company-documents/{id}/file/:
+    get:
+      operationId: company_documents_file_retrieve
+      description: |-
+        A GET-only, SHIP-DARK read over one readable project.
+
+        ``protocol_reads_dark`` keeps the view out of the grant surface (gate,
+        schema discovery, published spec) while the flag is off; the route itself
+        does not resolve then either (``api.dark_reads.darken``).
+      summary: A company-wide document's file
+      parameters:
+      - in: query
+        name: company
+        schema:
+          type: string
+        description: The company whose company-wide documents to read, by its id or
+          its exact name. Optional when this key reads one company only.
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Grant
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '302':
+          description: No response body
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/constraint-sets/:
     get:
       operationId: constraint_sets_retrieve
@@ -18051,6 +18277,102 @@ paths:
                 type: integer
       summary: Protocol compliance status
       x-geodb-extension: true
+  /api/v2/qaqc-repeat-pairs/:
+    get:
+      operationId: qaqc_repeat_pairs_retrieve
+      description: 'When a lab re-runs a sample under the same method on another certificate,
+        both values are kept: the reported one (in the assay''s results) and the re-run.
+        This read pairs them as a QC REPEAT: `original` is the earlier analysis (by
+        the certificate''s analysis date) and `repeat` the later one, whichever is
+        reported (`reported` says which). Each pair is judged like a lab duplicate
+        (pulp tier): `rpd`, `status` (`pass` / `warn` / `fail`), `regime`, `threshold`,
+        `threshold_source` and a plain-English `reason`. `summary` counts EVERY pair;
+        `pairs` serves the first `limit` (default 200, at most 1000) and `truncated`
+        says when there are more. Narrow with `element`, `method_id` or `certificate_id`
+        (a certificate on either side).'
+      summary: Lab re-runs as QC repeat pairs
+      parameters:
+      - in: query
+        name: certificate_id
+        schema:
+          type: integer
+        description: Only pairs with this certificate on either side.
+      - in: query
+        name: element
+        schema:
+          type: string
+        description: Only this element (e.g. Au).
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: How many pairs to serve (default 200, at most 1000).
+      - in: query
+        name: method_id
+        schema:
+          type: integer
+        description: Only this analytical method.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Quality Control
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RerunRepeatPairs'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/qaqc-standards/:
     get:
       operationId: qaqc_standards_retrieve
@@ -25700,6 +26022,29 @@ components:
             is kept and re-links on restore; a list leaves such assays out unless
             `include_trashed_samples=true`, a read by id returns it. Leave it out
             of statistics.'
+        reruns:
+          type: array
+          readOnly: true
+          description: 'Lab re-runs kept beside the reported values: another certificate''s
+            value for the same element and method (empty: none). The reported value
+            is the one in the assay''s results; every export, map and grade uses it.
+            To report another, update the assay with `reported_certificate`.'
+          items:
+            type: object
+            properties:
+              method_id:
+                type: integer
+                nullable: true
+              element:
+                type: string
+              value:
+                type: number
+                nullable: true
+              above_det_limit:
+                type: boolean
+              certificate_id:
+                type: integer
+                nullable: true
         laboratory:
           type: object
           nullable: true
@@ -27301,6 +27646,55 @@ components:
       - project
       - table_display_name
       - url
+      additionalProperties: false
+    CompanyDocumentRow:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        file_name:
+          type: string
+        category:
+          type: string
+          nullable: true
+        category_label:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        file_size:
+          type: integer
+          nullable: true
+        created:
+          type: string
+          format: date
+          nullable: true
+        file_url:
+          type: string
+      required:
+      - category
+      - category_label
+      - created
+      - description
+      - file_name
+      - file_size
+      - file_url
+      - id
+      - title
+      additionalProperties: false
+    CompanyDocuments:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompanyDocumentRow'
+      required:
+      - results
       additionalProperties: false
     ConfidenceEnum:
       enum:
@@ -43584,6 +43978,31 @@ components:
       - project
       - results
       - withheld
+      additionalProperties: false
+    RerunRepeatPairs:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        repeat_type:
+          type: string
+        summary:
+          type: object
+          additionalProperties: {}
+        pairs:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        truncated:
+          type: boolean
+      required:
+      - pairs
+      - project
+      - repeat_type
+      - summary
+      - truncated
       additionalProperties: false
     RoadRead:
       type: object

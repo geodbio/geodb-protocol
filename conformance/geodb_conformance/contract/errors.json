@@ -1903,6 +1903,11 @@
       "remedy": "Tell the user how many rows this is. Nothing is restored; to bring a trashed record back instead, leave the acknowledgement out to see each one named.",
       "retry": "no"
     },
+    "rerun_kept": {
+      "meaning": "(per-row warning) This certificate's value met a stored value of the same sample, method and element from ANOTHER certificate: a lab re-run. Both values are kept; the newer analysis is the reported one, the other is kept as a re-run. No value was overwritten.",
+      "remedy": "Report it to the user with the write. To overwrite a value of the SAME certificate, use replace_values; to change which re-run is reported, ask the user to pick it on the sample.",
+      "retry": "no"
+    },
     "run_disclosure_incomplete": {
       "meaning": "(per-row warning) The manifest of the run filed with a mesh layer has no `disclosure`, or one that leaves fields out (`detail` names them: domain, sample population, compositing, capping, metal removed, declustering, transform, below-detection treatment, assumptions, limitations; for a grade shell also the cutoff, who confirmed it, the interpolant and where its range and anisotropy came from). The layer was made as sent; the model run report prints \"not stated\" for each.",
       "remedy": "State each missing field in the manifest's `disclosure` as it was done (\"none applied\" is an answer), then file the run again with an update of the layer. Ask the user for anything you do not know (who confirmed the cutoff); never invent it.",
