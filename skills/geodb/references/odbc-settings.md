@@ -16,8 +16,17 @@ unit, set per project:
 - **original**, each record in the coordinate system it was imported in.
 
 A further switch transforms straight from each record's own coordinate
-system instead of through WGS84. Depths and lengths are served in the
-project's length units, or in metres or feet.
+system instead of through WGS84. Depths, lengths and elevations are served in
+the project's length units, or in metres or feet. Elevations are real
+elevations, except on a project whose coordinate system is a calibrated mine
+grid with the local-grid output: there they are in the grid's own vertical
+datum (the real elevation minus the grid's vertical offset), the same Z the
+local-grid coordinates are served in elsewhere. The settings read's
+`elevation` states which, with a sentence to quote. On a mine grid, collar and
+survey azimuths follow the output too: grid north with the local-grid output,
+the output's own north otherwise (map north for a projected system, true north
+for WGS84), so a tool that rebuilds the holes from the collars and azimuths
+points them the same way geoDB does.
 
 ### Stored coordinates never change
 

@@ -16146,9 +16146,12 @@ paths:
         whether coordinates are transformed straight from each record''s own CRS (`odbc_direct_conversion`),
         and the length units of depths and elevations. `output_frame.epsg` is the
         EPSG the coordinate columns resolve to now (0 = the local grid; null = original).
-        Stored coordinates never change with these settings — only the output frame
-        does. Changed through the records gate (model `ODBCSettings`); `url` is the
-        settings card on the web.'
+        `elevation` states what the elevations are: their unit and datum (on a mine
+        grid with the local-grid output, the grid''s own vertical datum, the Z the
+        local-grid frame serves; otherwise real elevations), with a `sentence` to
+        quote. Stored coordinates never change with these settings — only the output
+        frame does. Changed through the records gate (model `ODBCSettings`); `url`
+        is the settings card on the web.'
       summary: The frame and units ODBC clients read the project in
       parameters:
       - in: query
@@ -19713,9 +19716,9 @@ paths:
           type: string
         description: 'Only writes with this intent: `create`, `upsert`, `update`,
           `retract`, `restore`, `make_default_set`, `make_export_set`, `qaqc_verdict`,
-          `qc_reconnect`, `undo`, `publish`, `set_coordinate_system`, `set_state`,
-          `fetch_terrain`, `upload`, `upload_start`, `upload_commit`, `upload_abort`,
-          `unpublish`, `merge`. Any other value is refused with `invalid_parameter`.'
+          `qc_reconnect`, `undo`, `publish`, `set_coordinate_system`, `set_mine_grid`,
+          `set_state`, `fetch_terrain`, `upload`, `upload_start`, `upload_commit`,
+          `upload_abort`, `unpublish`, `merge`. Any other value is refused with `invalid_parameter`.'
       - in: query
         name: limit
         schema:
@@ -20096,6 +20099,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReportDetail'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/reports/{id}/report-status/:
+    get:
+      operationId: reports_report_status_retrieve
+      description: 'The section tree (computed number, title, depth), each section''s
+        signatories and whether it is empty, unallocated, attested or stale (a figure
+        it cites changed after the text was written), the figures, maps and 3D views
+        it cites (and any anchor that does not resolve), and for the person this key
+        acts as: `you_may_write` on each section they sign and `you.may_allocate`.
+        A row lists only what is true of it. Read this first, then read a section''s
+        guidance. Report text is the customer''s writing; this read carries none of
+        it.'
+      summary: 'Where one report stands: sections, signatories, gaps, citations'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportStatus'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -36470,10 +36545,14 @@ components:
         output_frame:
           type: object
           additionalProperties: {}
+        elevation:
+          type: object
+          additionalProperties: {}
         url:
           type: string
           nullable: true
       required:
+      - elevation
       - odbc_custom_epsg
       - odbc_direct_conversion
       - odbc_output_crs
@@ -44207,6 +44286,37 @@ components:
       required:
       - results
       - section
+      additionalProperties: false
+    ReportStatus:
+      type: object
+      properties:
+        report:
+          type: object
+          additionalProperties: {}
+        you:
+          type: object
+          additionalProperties: {}
+        totals:
+          type: object
+          additionalProperties: {}
+        sections:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        stale_hooks:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+      required:
+      - notes
+      - report
+      - sections
+      - stale_hooks
+      - totals
+      - you
       additionalProperties: false
     Reports:
       type: object

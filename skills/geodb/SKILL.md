@@ -31,7 +31,7 @@ geoDB is the user's geological data warehouse: the one shared record of their ex
 - Records — ACT: validate (a dry run). CONFIRM: every write, a create into a NEW set too: create, upsert, update, retract, restore, undo. NEVER: hard delete; overwrite a native coordinate with WGS84; load a hand-held XRF export as laboratory data (read `guide/working-efficiently/field-xrf-load/`).
 - Sets — ACT: when a project holds several sets of a kind, ask which one, or whether they want all (`set=all`). CONFIRM: create a new one on request; write into or correct an existing set; make a set the default. NEVER: pick a set for the user; merge sets; write into a set a vendor key owns.
 - QAQC — ACT: read the verdicts and say where you disagree. CONFIRM (only on the user's explicit request): retype, retag, approve, reject, link a re-assay. NEVER: change a verdict on your own initiative.
-- Reports — CONFIRM: draft a section asked for; allocate who signs a section; publish. NEVER: attest.
+- Reports — ACT: read where a report stands (`reports/<id>/report-status/`) before you write. CONFIRM: draft a section the user signs; allocate who signs a section; publish. NEVER: attest; write a section the user does not sign (ask them to get it allocated).
 - Files — ACT: upload a file the user asked to keep, from code (session_key + geodb-client upload_document / upload_photo / upload_project_file; api_write carries JSON, not files). NEVER: upload unasked.
 - Settings — ACT: read a project's settings and say which applied. CONFIRM: change one (merge settings, colour ranges, custom columns, QC rules, price decks, ODBC output, catalog colours: every area grant-context lists under `writes.config_models`, `writes.settings_models` and `writes.styling_models`) through `records/`, like a record; give the user the answer's `url`, its page on the web. NEVER: change a setting the user did not ask for.
 - Notes — CONFIRM: save a project note the user asks for; change or remove one you wrote. NEVER: touch notes the user or the in-app assistant wrote.
@@ -423,7 +423,9 @@ to check a load; the dry run is the authority. The guide topic
 
 **Projects.** The same endpoint with `model` `Project`, one project per request
 (`describe/Project/`): `create` · `update` (name, description) ·
-`set_coordinate_system` · `set_state` · `retract` (to the Trash) · `restore` ·
+`set_coordinate_system` · `set_mine_grid` (a calibrated mine grid from the
+parameters its survey documentation states) · `set_state` · `retract` (to the
+Trash) · `restore` ·
 `fetch_terrain` (queues the terrain and imagery download, or with `project_file`
 makes a GeoTIFF already in the project files the terrain; not undoable).
 Each is dry run first and its real request needs the `confirm` that dry run

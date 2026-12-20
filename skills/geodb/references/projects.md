@@ -24,6 +24,25 @@ the user, made once and on purpose. A project with no coordinate system
 cannot compute traces or positions down a hole; the remedy is to set one,
 never to guess positions.
 
+A **mine grid** is a local grid (often historic, often in feet) with its own
+conversion into a projected CRS. The usual conversion is a **scaled Helmert**:
+a pivot point in grid coordinates, a rotation about it (clockwise or
+counter-clockwise), one scale (ground-to-grid included), and where the pivot
+lands in the projected CRS, plus a vertical offset from grid Z to the real
+elevation. Each length has its own unit (international feet, US survey feet or
+metres), so ask for every unit and the rotation's direction; never assume them
+and never fold a unit into the scale (a pure scale is close to 1). Entering the
+parameters re-places every record stored in grid coordinates (`epsg` 0) from
+its own grid X and Y; those stored numbers never change. When the project
+holds surveyed control points, the dry run checks the parameters against them
+(each point's miss and the RMS): a large miss means a parameter, unit or
+direction is wrong, so show it to the user before writing. On a mine grid,
+collar and survey **azimuths are grid north** (holes are traced in the grid):
+convert a map (e.g. UTM) azimuth by the grid's rotation before sending it
+(subtract a clockwise rotation, add a counterclockwise one; a true azimuth
+also differs from map north by the projection's convergence), and ask when a
+file does not say which north it uses.
+
 A project is on one of three **plans**, or on a hold. **Drilling**: everything
 works. **Field**: everything except holes or intervals deeper than 100 ft of
 hole length (assays and QAQC for samples that already exist are accepted).
@@ -60,7 +79,10 @@ the dry run. A create may carry the coordinate system (`crs`): it is applied in
 the same write, so one Undo takes back both. Setting the coordinate system names
 the frame as `base_epsg` (a projected EPSG code), with `origin_x`, `origin_y`
 and `rotation_degrees` when the user has them; `projects/<id>/coordinate-system/`
-reads it back as `base_epsg` (and `crs_epsg`). Changing a coordinate system that
+reads it back as `base_epsg` (and `crs_epsg`). A mine grid is entered with
+`set_mine_grid` instead, from its stated parameters (its contract lists them);
+`projects/<id>/coordinate-system/` reads it back as the `mine_grid` frame.
+Changing a coordinate system that
 is already set also needs the
 user's explicit acknowledgement (change_project_crs). A change that raises
 what the company pays is never yours to make: its dry run is refused

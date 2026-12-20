@@ -340,7 +340,7 @@
     "custom_grid_project": {
       "http": 409,
       "meaning": "The project uses a custom mine grid (a calibration), not an EPSG code; its frame is set by the calibration tools.",
-      "remedy": "Use the project's coordinate-system page on the web (calibration tools).",
+      "remedy": "Enter the mine grid's own parameters with the project write \"set_mine_grid\" (dry run first), or use the project's coordinate-system page on the web.",
       "retry": "no"
     },
     "dataroom_archived": {
@@ -712,7 +712,7 @@
     "invalid_units": {
       "http": 400,
       "meaning": "The request's \"depth_units\" or \"elevation_units\" (named in `offending.field`) is not a length unit, or \"elevation_units\": \"GRID\" was sent for a project with no mine grid. Nothing was written.",
-      "remedy": "Send \"M\" or \"FT\": the unit the numbers ARE IN, whatever unit the project displays (\"elevation_units\" may also be \"GRID\" on a project with a mine grid). geoDB converts to stored metres; never multiply them yourself.",
+      "remedy": "Send \"M\" or \"FT\": the unit the numbers ARE IN, whatever unit the project displays (\"elevation_units\" may also be \"GRID\" on a project with a mine grid; on one without, enter the mine grid first, Project intent \"set_mine_grid\"). geoDB converts to stored metres; never multiply them yourself.",
       "retry": "no"
     },
     "key_shape_conflict": {
@@ -903,7 +903,7 @@
     },
     "omf_not_placeable": {
       "http": 400,
-      "meaning": "(per row) The OMF element cannot be placed honestly in the project: its grid is tilted (dip or plunge: only a turn about the vertical is read), mirrored or skewed, its axes are not unit vectors, or the file states its units as other than the project coordinate system's length unit. OMF states no coordinate system: its coordinates are read in the project's own.",
+      "meaning": "(per row) The OMF element cannot be placed honestly in the project: its grid is tilted (dip or plunge: only a turn about the vertical is read), mirrored or skewed, its axes are not unit vectors, or the file states its units as other than the project coordinate system's length unit. OMF states no coordinate system: its coordinates are read in the project's own (on a mine grid, the grid's own X, Y and Z).",
       "remedy": "Export the model unrotated (or turned about the vertical only), in the project's coordinate system and length unit (read projects/<id>/coordinate-system/), upload it and draw that file.",
       "retry": "no"
     },
@@ -1301,6 +1301,12 @@
       "http": 404,
       "meaning": "The sampling pass named is not one of the passes of the project the read is about. `offending` names the parameter and the value sent; `offending.passes` lists that project's passes (id and name).",
       "remedy": "Pick a pass from offending.passes (drill-sample-sets/?project=<id> lists them) and send drill_sample_set=<id>, or leave it out to read the project's export pass.",
+      "retry": "no"
+    },
+    "scale_not_pure": {
+      "http": 400,
+      "meaning": "A mine grid's stated scale is far from 1: a unit conversion was folded into it. The scale is the pure scale (ground-to-grid included); the grid and translation units are stated separately.",
+      "remedy": "Send the scale with no unit in it (typically between 0.99 and 1.01) and state grid_xy_unit and translation_unit.",
       "retry": "no"
     },
     "scanner_unavailable": {

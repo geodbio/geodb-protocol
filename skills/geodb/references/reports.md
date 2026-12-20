@@ -72,6 +72,53 @@ PDF/DOCX. **It takes a SAVED map's name**, never a figure title — an unknown n
 renders as a ⚠ TODO chip. "Interactive map in the report" = the live embed of the
 saved map AND a captured map figure for print — both, not either.
 
+**The report loop from outside geoDB** (the same loop geoDB's own assistant runs):
+
+1. **Read where the report stands first**: `reports/<id>/report-status/`. It answers, in
+   one small read: every section (number, title, depth), who signs it, which are
+   empty or have no signatory, which are stale (a figure they cite changed after
+   the text was written), the figures, maps and 3D views each cites (and any
+   anchor that points at nothing), and for the person you act for: `you_may_write`
+   on each section they sign, and `you.may_allocate`. A row lists only what is true
+   of it. Say what you see before you write anything.
+2. **Read the section's guidance** (`reports/<id>/`, `sections[].guidance`): what
+   the section is for. Read the text already there before you change it.
+3. **Count the data before you say something is absent.** `record-counts/` says how
+   many rows of each kind the project holds; a section may call a data type absent
+   only after a count you ran this session, otherwise write "not reviewed".
+4. **Make the figures first** if the person may (`ReportFigure` create, from data you
+   queried), then write the prose around them, placing each by its `{{fig:handle}}` anchor.
+5. **Write only the sections the person signs** (`ReportSection` update, with the
+   `expected_revision` you read). A refusal means they do not sign it: tell them
+   whose section it is and that a report manager allocates it; never look for
+   another way in.
+6. **State what the section cites**: the figures and counts behind each number you
+   wrote, so the person can check them before they sign. Read `reports/<id>/report-status/` again to
+   confirm nothing you cited is missing.
+
+Signing locks a section: once a Qualified Person attests it, it is read-only for
+everyone, and attesting is always their act in the geoDB web app.
+
+**Starting a report and allocating it.** The templates a person may start from
+come with `describe` of `Report`, each naming its family: the technical-report standards
+(NI 43-101, S-K 1300, JORC, a filed, compliance report), **Permit documents**
+(a notice of intent, a plan of operations: informal, free-form sections), and the
+company's own skeletons. A permit document is an ordinary informal report with
+the same signing rule as every other report. Start from the nearest skeleton and
+adapt its sections; do not copy requirements from memory: the skeleton carries
+structure only, and the current requirements are the agency's.
+
+A new report starts with **nobody allocated**, so nobody can edit it yet. Managers
+allocate: a report's manager (its author, or on a compliance report the owner, a
+company manager or a project admin) names who signs each section
+(`ReportSignatory` create, `section` and `person`), and may allocate themselves. Your own
+id is `you.id` in the status read. When the user says "give me all of them" or
+"allocate everything to me", allocate each section to them one by one (skip any
+section they declined as a Qualified Person), and say how many you allocated.
+If the status says `key_read_only`, this connection may read but not write. Only a member the
+manager has made a Report writer (or a manager) can be allocated; if the person you
+want is not one, say so, and a company manager or project admin can grant it.
+
 **Writing into a report from outside geoDB.** A report is a person's work: you
 write as the person who connected you, with their report rights: only a
 section's signatories edit its text (the report's managers allocate them — on
