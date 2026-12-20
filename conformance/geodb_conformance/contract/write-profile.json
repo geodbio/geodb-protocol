@@ -1518,6 +1518,11 @@
       "remedy": "Nothing to do unless the two keys meant the same record; if so, write it through one key only.",
       "retry": "no"
     },
+    "figure_title_in_use": {
+      "meaning": "(per-row warning) Another figure in the project already has this figure's title (its {{fig:}} anchor). The figure was made. Sections that are not yet signed and use that anchor now show the newest figure; signed sections keep the figure they were signed with.",
+      "remedy": "Tell the user. If both figures should appear, give the new one a different title (a new figure) and anchor it by that title.",
+      "retry": "no"
+    },
     "file_notice": {
       "meaning": "(batch warning) A note about the created records (for example a column the model fills on its own).",
       "remedy": "Read the detail; tell the user if it matters to them.",

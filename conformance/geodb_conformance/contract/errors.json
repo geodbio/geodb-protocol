@@ -1305,8 +1305,8 @@
     },
     "section_locked": {
       "http": 409,
-      "meaning": "This report section cannot change through an outside app: a Qualified Person has attested it, or (on a compliance report) has accepted it and owns its text. `offending.qp_state` says which.",
-      "remedy": "Leave this section to its Qualified Person. Tell the user the QP edits or signs it in the geoDB web app; an app may draft only sections no QP has accepted or attested.",
+      "meaning": "This report section cannot change through an outside app: a Qualified Person has attested it (signed sections are read-only), or an app tried to remove a section a QP has been assigned to. `offending.qp_state` says which.",
+      "remedy": "Leave this section as it is. Tell the user the QP withdraws an attestation, or removes the section, in the geoDB web app.",
       "retry": "no"
     },
     "serial_not_in_mirror": {
@@ -1781,6 +1781,11 @@
     "external_id_shared": {
       "meaning": "(per-row warning) Another key also uses this external_id in this project. Identities are per key, so this is a separate record.",
       "remedy": "Nothing to do unless the two keys meant the same record; if so, write it through one key only.",
+      "retry": "no"
+    },
+    "figure_title_in_use": {
+      "meaning": "(per-row warning) Another figure in the project already has this figure's title (its {{fig:}} anchor). The figure was made. Sections that are not yet signed and use that anchor now show the newest figure; signed sections keep the figure they were signed with.",
+      "remedy": "Tell the user. If both figures should appear, give the new one a different title (a new figure) and anchor it by that title.",
       "retry": "no"
     },
     "file_notice": {
