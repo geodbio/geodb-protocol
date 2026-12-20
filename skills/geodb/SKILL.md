@@ -527,3 +527,4 @@ Read the topic before answering a question in its area; each is `references/<id>
 - `working-efficiently` · Working efficiently: large reads and imports
 - `data-rooms-and-vendor-keys` · Data rooms and vendor keys: sharing a project with an outside party
 - `3d-meshes` · 3D meshes: build one in your own sandbox and draw it in the project's 3D
+- `managing-people` · Managing people: who is on a project and what they may do

@@ -623,6 +623,12 @@
       "remedy": "Send the file in one of the listed formats (or as another kind of upload: a document, a photo or a project file), or tell the user.",
       "retry": "no"
     },
+    "grant_not_held": {
+      "http": 403,
+      "meaning": "A person can only grant permissions they hold on the project themselves (company owners and managers hold every one).",
+      "remedy": "Leave out the permissions offending.capabilities names, or ask a company owner or manager to grant them; nothing was changed.",
+      "retry": "no"
+    },
     "holding_not_offered": {
       "http": 409,
       "meaning": "Holding is not part of this company's plan (or not available yet).",
@@ -695,6 +701,12 @@
       "remedy": "Retry the same request once (with the same Idempotency-Key); if it fails again, report it through POST /api/v2/feedback/ and tell the user.",
       "retry": "maybe"
     },
+    "last_manager_refused": {
+      "http": 409,
+      "meaning": "The change would leave the project or company with nobody who can manage its people.",
+      "remedy": "Make someone else a manager first (and have them accept), then try again; nothing was changed.",
+      "retry": "no"
+    },
     "last_project_in_connection": {
       "http": 409,
       "meaning": "This is the only project the connection can reach; deleting or freezing it would disconnect the app before it could check or undo the change.",
@@ -705,6 +717,18 @@
       "http": 403,
       "meaning": "This change is a project manager's decision (for example the project's default set): it is made through a project manager's own connection, never a vendor key, and this connection's person does not manage the project.",
       "remedy": "Tell the user a project manager must do this with their own connection, or on the web (Project Settings). Reconnecting this key or asking for more write access does not help.",
+      "retry": "no"
+    },
+    "member_exists": {
+      "http": 409,
+      "meaning": "That person is already on the project or company, or has already been invited (or holds a company role that already covers it).",
+      "remedy": "Change their permissions with an update instead, or wait for them to accept the invitation already sent; nothing was changed.",
+      "retry": "no"
+    },
+    "members_manage_required": {
+      "http": 403,
+      "meaning": "Changing who is on a project, or what they may do there, needs the person this key acts for to manage that project's people (a project admin with Manage Project Settings, a company manager or the company owner), and they do not.",
+      "remedy": "Tell the user that a project admin, a company manager or the company owner can make this change; nothing was changed.",
       "retry": "no"
     },
     "mesh_empty": {
@@ -845,6 +869,12 @@
       "remedy": "Restore each such record one at a time with its own restore: {\"model\": \"MeshLayer\", \"ConstraintSet\", \"Constraint\" or \"ModelRun\", \"intent\": \"restore\", \"records\": [{\"id\": <its id>}]} (a constraint set's restore brings back the constraints its removal took), or ask the user to press its Restore in the project's Trash.",
       "retry": "no"
     },
+    "own_role_change_refused": {
+      "http": 403,
+      "meaning": "A connected AI never changes the role, permissions or membership of the person it acts for.",
+      "remedy": "Tell the user to change their own access on the geoDB web app (Settings, Users & roles), or to ask another manager; nothing was changed.",
+      "retry": "no"
+    },
     "parent_not_found": {
       "http": 400,
       "meaning": "(per row) The record refers to a parent that does not exist in this project (e.g. a sample's hole, an assay's certificate or method). Nothing is invented.",
@@ -855,6 +885,12 @@
       "http": 409,
       "meaning": "(per row) The parent this record belongs to is in the Trash.",
       "remedy": "Restore the parent first (ask the user), then resend or restore this record.",
+      "retry": "no"
+    },
+    "people_approval_required": {
+      "http": 403,
+      "meaning": "Making someone a company manager, or letting a manager make purchases, is the person's own click in the browser; a request never grants it.",
+      "remedy": "Give the user the one-time link in offending.approval.url (a dry run returns it; GET approvals/<id>/ says what became of it) so they approve it themselves.",
       "retry": "no"
     },
     "planning_number_required": {
@@ -1211,6 +1247,12 @@
       "remedy": "Offer the user one of the plans the project face lists for the company.",
       "retry": "no"
     },
+    "two_factor_required": {
+      "http": 403,
+      "meaning": "The company requires two-factor sign-in, and the person has not turned it on.",
+      "remedy": "Tell the user to turn on two-factor sign-in in their geoDB account (Account, Security), then accept again.",
+      "retry": "no"
+    },
     "typed_onto_typeless": {
       "http": 409,
       "meaning": "(per row) The row sends a vein type / assemblage / structure feature type, and its interval (hole, start depth and set; a structure: hole and depth) holds a stored record with NO type (`offending.ids`) and none of the type sent. It may be that record with its type now known, or a new row beside it, so nothing was written for this row.",
@@ -1305,6 +1347,12 @@
       "http": 400,
       "meaning": "A document or photo is uploaded as a FILE (multipart), not in a JSON records body; nothing was written.",
       "remedy": "POST /api/v2/documents/ or /api/v2/photos/ as a multipart form (the file in \"document\" / \"image\", plus \"project\" and \"category\"), from code that holds a session key — the geodb-client helpers upload_document / upload_photo do it. The api_write tool carries JSON only.",
+      "retry": "no"
+    },
+    "user_limit_reached": {
+      "http": 409,
+      "meaning": "The company's plan has no room for another user.",
+      "remedy": "Tell the user the company is at its user limit: remove someone, or raise the limit on the web app; nothing was changed.",
       "retry": "no"
     },
     "vendor_key_manage_required": {

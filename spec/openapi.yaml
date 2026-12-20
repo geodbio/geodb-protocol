@@ -450,7 +450,9 @@ paths:
         the write it was recorded as, and the `payment` (`outcome`, `amount` as a
         decimal string, `sentence`); a publish names its `dataroom` (`id`, `name`,
         `url`, `is_published`, `published_at`) and `made_visible` (how many private
-        items it made visible to the room''s guests). Any other status carries a `reason_code`,
+        items it made visible to the room''s guests). A `people_grant` (making someone
+        a company manager, or letting a manager make purchases) says `what` was asked
+        and, once approved, its `outcome`. Any other status carries a `reason_code`,
         a short `reason` and the `remedy`. Readable only through a key of the person
         the approval was made for.'
       summary: What became of an approval this person was handed
@@ -14466,6 +14468,148 @@ paths:
               schema:
                 type: integer
       x-geodb-extension: true
+  /api/v2/member-capabilities/:
+    get:
+      operationId: member_capabilities_retrieve
+      description: 'Each permission: `name` (what a ProjectMember write takes), `label`,
+        what it grants (`description`), its group (`scope`) and the permissions it
+        brings with it (`implies`, applied when permissions are read, as on the web).
+        Each role template: `slug` and `label` (either is accepted as a ProjectMember
+        `role`) and its `capabilities`.'
+      summary: Every permission a project member can be given, and the role templates
+      tags:
+      - Grant
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberCapabilities'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/members/:
+    get:
+      operationId: members_retrieve
+      description: 'The company''s owner and managers (they hold every permission
+        on every project), the project''s members with their role, the permissions
+        stored for them (`capabilities`) and what those give after the implication
+        chains (`effective_capabilities`), and the invitations not accepted yet. People
+        are named by name and a masked email (`email_hint`); `email` is the full address,
+        served only to a person who sees emails on the web members page (a company
+        owner or manager, or a project admin of this project). `can_manage`: whether
+        the person this key acts for may change them (records/ `model: ProjectMember`).
+        `your_invitations`: the person''s own invitations waiting for an answer (records/
+        `model: Invitation`). Every permission: `member-capabilities/`.'
+      summary: Who is on a project and what each person may do
+      parameters:
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: 'Narrow to one project this credential can read, by its id or
+          its exact name (case does not matter). A value that names no readable project
+          is refused with `invalid_parameter` — never an empty list. The JSON natural
+          key some app endpoints take (`{"name": …, "company": …}`) is not a form
+          this parameter accepts: it is refused with `invalid_parameter` too — send
+          the id.'
+      tags:
+      - Grant
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMembers'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/mesh-layers/:
     get:
       operationId: mesh_layers_retrieve
@@ -26490,6 +26634,12 @@ components:
           nullable: true
         made_visible:
           type: integer
+        what:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
       required:
       - change
       - created_at
@@ -35318,6 +35468,23 @@ components:
       - quick_log_name
       - url
       additionalProperties: false
+    MemberCapabilities:
+      type: object
+      properties:
+        capabilities:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        role_templates:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - capabilities
+      - role_templates
+      additionalProperties: false
     MeshLayers:
       type: object
       properties:
@@ -42450,6 +42617,39 @@ components:
       - skipped_checks
       - summary
       additionalProperties: false
+    ProjectMembers:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        can_manage:
+          type: boolean
+        company_roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectPersonRow'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectPersonRow'
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectPersonRow'
+        your_invitations:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - can_manage
+      - company_roles
+      - invitations
+      - members
+      - project
+      - your_invitations
+      additionalProperties: false
     ProjectNote:
       type: object
       properties:
@@ -42524,6 +42724,54 @@ components:
       - previous
       - project
       - results
+      additionalProperties: false
+    ProjectPersonRow:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        email_hint:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        status:
+          type: string
+        role:
+          type: string
+        role_template:
+          type: string
+          nullable: true
+        capabilities:
+          type: array
+          items:
+            type: string
+        effective_capabilities:
+          type: array
+          items:
+            type: string
+        has_account:
+          type: boolean
+        can_make_purchases:
+          type: boolean
+        support_access:
+          type: boolean
+        expires_at:
+          type: string
+          nullable: true
+      required:
+      - email_hint
+      - expires_at
+      - id
+      - name
+      - role
+      - status
+      - support_access
       additionalProperties: false
     ProjectViewLink:
       type: object
