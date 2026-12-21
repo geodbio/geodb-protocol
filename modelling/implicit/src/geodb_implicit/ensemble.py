@@ -14,9 +14,11 @@ Honesty rules (kept by the code):
   user gives (``displacement_ranges=``, logged as their decision). A fault
   with no range keeps its displacement (stated, given or none) in every
   realisation, and the plan SAYS it is held fixed: no spread is invented.
-* **Dip:** the project stores no dip range on a fault, so dip is held fixed
-  and said so, unless the user gives one (``dip_ranges=``, degrees, logged as
-  their decision). The fault then pivots about the centre of its own data.
+* **Dip:** drawn within the fault's STATED dip range (geoDB ``dip_min`` ..
+  ``dip_max`` on the structural feature, 0.2.1), or a range the user gives
+  (``dip_ranges=``, degrees, logged as their decision; it wins). With neither,
+  dip is held fixed as measured and said so. The fault pivots about the
+  centre of its own data.
 * **Contacts** move only within a tolerance the user states
   (``contact_tolerance=``, along the hole, in the project's length unit).
 * **Nothing to vary, nothing built:** with every fault fixed and no
@@ -189,15 +191,27 @@ def plan(data, *, displacement_ranges=None, dip_ranges=None, contact_tolerance=N
                 d_from += f" (only one end of a range is stated: min {low}, max {high})"
         normals, _pts = fault_normals(data, name)
         measured = mean_dip(normals)
+        dip_low, dip_high = props.get("dip_min"), props.get("dip_max")
         if name in dip_ranges:
+            dip, dip_from = dip_ranges[name], "the user's range"
+        elif dip_low is not None and dip_high is not None:
+            # 0.2.1: a dip range STATED on the fault (geoDB dip_min / dip_max) is sampled like a
+            # stated displacement range, and named as the project's.
+            dip, dip_from = _range((dip_low, dip_high)), "the project's stated range"
+            if dip[0] < 0 or dip[1] > 90:
+                raise ModelInputError(f"The stated dip range of {name} is {dip[0]:g} to {dip[1]:g}: a dip lies in "
+                                      "0 to 90 degrees.")
+        else:
+            dip = None
+            dip_from = "held fixed as measured: the project states no dip range"
+            if dip_low is not None or dip_high is not None:
+                dip_from += f" (only one end of a dip range is stated: min {dip_low}, max {dip_high})"
+        if dip is not None:
             if measured is None:
                 raise ModelInputError(f"A dip range is given for {name}, which has no measured orientation to "
                                       "turn: give it orientations first, or leave its dip fixed.")
-            dip, dip_from = dip_ranges[name], "the user's range"
             if dip[0] == dip[1]:
-                dip, dip_from = None, f"held fixed: the user's dip range {dip[0]:g} to {dip[1]:g} has no width"
-        else:
-            dip, dip_from = None, "held fixed as measured: the project states no dip range"
+                dip, dip_from = None, f"held fixed: {dip_from} {dip[0]:g} to {dip[1]:g} has no width"
         faults.append(FaultSpread(name=name, displacement=displacement, displacement_from=d_from, dip=dip,
                                   dip_from=dip_from, measured_dip=measured))
         if displacement:
@@ -216,10 +230,11 @@ def plan(data, *, displacement_ranges=None, dip_ranges=None, contact_tolerance=N
                 "effect": "the same offset in every realisation, so the spread here says nothing about this fault"})
         if dip:
             decisions.append({
-                "choice": f"fault {name}: dip sampled uniformly from the user's range {dip[0]:g} to {dip[1]:g} "
+                "choice": f"fault {name}: dip sampled uniformly from {dip_from} {dip[0]:g} to {dip[1]:g} "
                           f"degrees (measured {measured:.1f}), turning the fault about the centre of its data",
                 "alternatives": ["hold the measured dip"],
-                "reason": "the range the user gave; the project stores no dip range on a fault",
+                "reason": ("the range the user gave" if dip_from == "the user's range" else
+                           "stated on the fault (dip_min, dip_max)"),
                 "effect": "the fault's surface pivots on its strike line through its data's centre"
                           + ("" if dip[0] <= measured <= dip[1] else
                              "; the measured dip lies OUTSIDE this range, so no realisation fits the measurements")})
