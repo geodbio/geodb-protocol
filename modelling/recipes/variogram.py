@@ -82,12 +82,9 @@ A fitted variogram is an interpretation for the user to review, not a
 resource estimate; on two-population data or erratic variograms say so and
 do not file a fit nobody would defend.
 
-Paired path (kept separate on purpose): geoDB's own in-app assistant fits
-variograms on geoDB's servers through ``jobs/tasks/geostats.py`` (gstlearn,
-in an isolated worker). That is a different runtime and security boundary;
-this file is tested code your AI runs in its own sandbox, and geoDB never
-runs it. Neither imports the other; a change of method in one is weighed
-for the other.
+geoDB runs no geostatistics itself (its in-app assistant's fit was removed
+2026-12-20): this file is tested code your AI runs in its own sandbox, and
+geoDB never runs it.
 """
 import hashlib
 import json
@@ -104,7 +101,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-RECIPE_VERSION = '1.1'
+RECIPE_VERSION = '1.2'
 
 DEFAULTS = {
     'project': None,            # the project id (required)
@@ -1545,6 +1542,16 @@ def main(argv):
         'environment': env,
         'outputs': [{'file': OUTPUT_FILE, 'sha256': table_sha256, 'role': 'table',
                      'experimental': experimental_rows}],
+        # The experimental points as numbers geoDB draws (report workflow Phase 3):
+        # one entry per direction in the order of `directions`; the downhole
+        # direction lies along no one axis, so no model curve is drawn for it.
+        'results': {'experimental': [
+            {'label': s['name'], 'axis': None if s['downhole'] else min(i, 2),
+             **({} if s['downhole'] else {'azimuth': _r(s['azimuth']), 'dip': _r(s['dip'])}),
+             'lags': [{'lag': _r(r['h'], 4), 'gamma': _r(r['gamma'], 6), 'pairs': int(r['pairs'])}
+                      for r in s['lags'][:100] if r['pairs']]}
+            for i, s in enumerate(sets) if any(r['pairs'] for r in s['lags'])],
+            'variance': _r(max(variance, 0.0), 9)},
         'checks': checks,
         'disclosure': disclosure(p, assumed, cell, mean, variance, len(raw), len(np.unique(holes)), scan, sampling,
                                  f'{lag:g} ({lag_source})'),

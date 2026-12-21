@@ -318,7 +318,8 @@ the warning `mesh_without_run`.
    not the model edge: 3.8 instead of 8.9 M m3"); measurements you tied to a
    structural feature for the person are a decision with `ties`
    (`feature`, `count`, the tie write's `write_id`), so they can undo them);
-   `caveats`; and, only for a model run whose fit
+   `caveats`; for a model run, `results` (the numbers geoDB draws: see
+   "Variograms, validation and estimate reports", step 8); and, only for a model run whose fit
    failed, `outcome` (see "Variograms, validation and estimate reports"). Its schema is `run.manifest_schema` in
    `records/describe/MeshLayer/`; an unknown top-level key is refused.
    The same schema and reference recipes to start from (a grade shell, a
@@ -384,9 +385,11 @@ the warning `mesh_without_run`.
 ### Variograms, validation and estimate reports
 
 A run that draws nothing is filed on its own as a `ModelRun`: a fitted
-variogram, a validation of a model, or an estimate report. It is the same
+variogram, a validation of a model, an estimate report, or a step of a
+resource workflow (`composite`, `decluster`, `top_cut`, `domain`,
+`anisotropy_field`, `neighbourhood`; step 8). It is the same
 run as a mesh's ("Filing the run": manifest, recipe, pinned environment,
-log, snapshot) with `kind` `variogram`, `validation` or `estimate_report`.
+log, snapshot) with `kind` `variogram`, `validation` or `estimate_report`, or a step's kind.
 geoDB keeps its versions, flags it when its inputs may have changed, lists
 it on the project's 3D objects page, lays out a report from what you
 stated, and never runs or judges it.
@@ -462,6 +465,43 @@ stated, and never runs or judges it.
 7. **Say what it is not:** a variogram or an estimate report made here is
    not a mineral resource estimate, and geoDB makes no compliance statement
    for it; a disclosed estimate is its Qualified or Competent Person's.
+8. **A resource workflow, step by step.** When the user wants to review an
+   estimate as it is built, file EACH step as its own run, in order, and let
+   each name the steps it used as `inputs`: `{"what": "top-cut", "run":
+   <id>, "fingerprint": <its manifest_sha256>}` for a model run, `{"what":
+   "the estimate", "layer": <id>, ...}` for a 3D object (the estimate is a
+   `BlockModel`). That chain IS the workflow: geoDB shows it as one line on
+   the project's Workflows page, records the version of each step a run was
+   built on, and marks a step **Stale** when a step it was built on gets a
+   new version (down the whole chain; a person's approval is kept). The
+   steps and what each states in `parameters`: `composite` (`length`),
+   `decluster` (`method`), `top_cut` (`variable`, `cap`), `domain`
+   (`domains`), `anisotropy_field` (`source`: the structural interpretation
+   it follows), `neighbourhood` (`ellipsoid` with `ranges` [major,
+   semi-major, minor] and `azimuth`, `dip`, `plunge`; `min_samples`,
+   `max_samples`, and `sectors`, `max_per_sector`, `max_per_hole` when
+   used), then the variogram, the estimate, the validation and the report;
+   each with the full disclosure. **State the result as numbers in
+   `results`**, so geoDB draws it instead of only showing your picture:
+   `tables` (any step: `title`, `columns`, `rows`), a variogram's
+   `experimental` (per direction, in the order of `directions`: `label`,
+   `azimuth`, `dip`, `lags` of `lag`, `gamma`, `pairs`) and `variance`, a
+   top-cut's `histogram` (`edges`, one more than `counts`; `capped_counts`;
+   `log`) and `cap`, a declustering's `cell_curve` (`cells`, `means`,
+   `chosen`), a validation's `global_means` (`label`, `mean`, `role`
+   samples / estimate), `swaths` (per `axis`: `centres`, `series` of
+   `label` + `values`, `counts`) and `grade_tonnage` (`cutoffs`, `tonnes`,
+   `grade`, `marked_cutoff`); an estimate report takes `grade_tonnage` too.
+   A key another kind owns, or series of different lengths, is refused.
+   The tested helper `recipes/workflow_steps.py` (geodb-protocol, modelling
+   folder) builds each step's `results` and manifest from numbers you
+   computed; the variogram recipe already states its `experimental`.
+   Read each step back from `model-runs/`: its `step` says whether it is
+   `stale`, why (`upstream`, each with `state`), and the address of its
+   workflow page. **Only a person decides a step**, in geoDB: approve, or
+   reject with a note. You cannot approve, and you do not rebuild a step
+   on your own because it went stale or was rejected: tell the user, and
+   rebuild it (its next version) when they ask, then the steps after it.
 
 ### Estimating a resource: gstlearn and the reference recipes
 

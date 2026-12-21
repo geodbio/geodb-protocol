@@ -102,11 +102,17 @@
         "surface",
         "solid",
         "block_model",
+        "composite",
+        "decluster",
+        "top_cut",
+        "domain",
+        "anisotropy_field",
+        "neighbourhood",
         "variogram",
         "validation",
         "estimate_report"
       ],
-      "description": "What the run made. A mesh layer (model MeshLayer) takes grade_shell, surface or solid. A block model (model BlockModel) takes block_model. A model run that draws nothing (model ModelRun) takes variogram, validation or estimate_report."
+      "description": "What the run made. A mesh layer (model MeshLayer) takes grade_shell, surface or solid. A block model (model BlockModel) takes block_model (an estimate). A model run that draws nothing (model ModelRun) takes a resource-workflow step (composite, decluster, top_cut, domain, anisotropy_field, neighbourhood), variogram, validation or estimate_report."
     },
     "title": {
       "type": "string",
@@ -126,7 +132,7 @@
         "null"
       ],
       "minimum": 1,
-      "description": "The id of the mesh layer (a mesh kind), of the block model (block_model) or of the model run of the same kind (variogram, validation, estimate_report) this run is the next version of, or null."
+      "description": "The id of the mesh layer (a mesh kind), of the block model (block_model) or of the model run of the same kind (any model-run kind) this run is the next version of, or null."
     },
     "inputs": {
       "type": "array",
@@ -188,6 +194,11 @@
             "type": "integer",
             "minimum": 1,
             "description": "For an input that is another filed model run (for example the variogram whose ranges set a shell's interpolant): the id of that model run (GET /api/v2/model-runs/). It must be a live model run of this project; record its served `manifest_sha256` as `fingerprint` beside it."
+          },
+          "layer": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For an input that is a 3D object of this project (the block model an estimate made, a domain solid): its id (GET /api/v2/mesh-layers/ or /api/v2/block-models/). It must be a live one; record its served `manifest_sha256` as `fingerprint` beside it."
           }
         }
       }
@@ -443,6 +454,399 @@
       "minLength": 1,
       "maxLength": 4000,
       "description": "What the result is not. Always present, for example \"An interpolated surface for visualisation, not a mineral resource estimate.\""
+    },
+    "results": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. The result as NUMBERS, so geoDB draws it (a chart on the step's card in the project's Workflows) instead of only showing a picture you drew. Every kind may give `tables`. variogram: `experimental` (points per direction; the fitted model stays in `parameters`) and `variance`. top_cut: `histogram` and `cap`. decluster: `cell_curve`. validation: `global_means`, `swaths`, `grade_tonnage`. estimate_report: `grade_tonnage`. A key another kind owns is refused. A `figure` output (a PNG) still works beside it.",
+      "properties": {
+        "tables": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Small tables geoDB lays out as written (a summary, the weights, the domains).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "columns",
+              "rows"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "columns": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "rows": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "type": "array",
+                  "maxItems": 12,
+                  "items": {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  }
+                }
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 500
+              }
+            }
+          }
+        },
+        "experimental": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "description": "Variogram: the experimental points of each direction, in the order of `parameters.directions` (direction i is drawn with range i of each structure). geoDB draws the fitted model's curve reading each structure's ranges as PRACTICAL ranges (spherical: where it reaches its sill; exponential and Gaussian: about 95% of it); state ranges in that convention.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lags"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "What people call the direction (\"major, along strike\")."
+              },
+              "azimuth": {
+                "type": "number"
+              },
+              "dip": {
+                "type": "number"
+              },
+              "axis": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2,
+                "description": "Which of each structure's ranges [major, semi-major, minor] draws this direction's model curve; null draws none (a downhole variogram lies along no one axis). Default: the direction's own position."
+              },
+              "lags": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lag",
+                    "gamma"
+                  ],
+                  "properties": {
+                    "lag": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "gamma": {
+                      "type": "number"
+                    },
+                    "pairs": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "variance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Variogram: the sample variance the sills are stated against."
+        },
+        "histogram": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "edges",
+            "counts"
+          ],
+          "description": "Top-cut: the grade histogram. `edges` has one more value than `counts`.",
+          "properties": {
+            "variable": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "units": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "log": {
+              "type": "boolean",
+              "description": "Bins on a log scale."
+            },
+            "edges": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 201,
+              "items": {
+                "type": "number"
+              }
+            },
+            "counts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "capped_counts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "description": "How many in each bin were reduced to the cap (same length as counts)."
+            }
+          }
+        },
+        "cap": {
+          "type": "number",
+          "description": "Top-cut: the cap drawn on the histogram."
+        },
+        "cell_curve": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cells",
+            "means"
+          ],
+          "description": "Declustering: the declustered mean for each cell size tried.",
+          "properties": {
+            "cells": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "means": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "type": "number"
+              }
+            },
+            "chosen": {
+              "type": "number",
+              "description": "The cell size used."
+            },
+            "units": {
+              "type": "string",
+              "maxLength": 40
+            }
+          }
+        },
+        "global_means": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "Validation: the global mean of each population (declustered composites, blocks).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "mean"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "mean": {
+                "type": "number"
+              },
+              "units": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "role": {
+                "enum": [
+                  "samples",
+                  "estimate",
+                  "other"
+                ]
+              }
+            }
+          }
+        },
+        "swaths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "Validation: one swath plot per axis. Every series has one value per slice (`centres`); `counts` = samples per slice.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "axis",
+              "centres",
+              "series"
+            ],
+            "properties": {
+              "axis": {
+                "enum": [
+                  "easting",
+                  "northing",
+                  "elevation"
+                ]
+              },
+              "slice": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Slice width (project length unit)."
+              },
+              "centres": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 500,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "series": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "label",
+                    "values"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "values": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 500,
+                      "items": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "role": {
+                      "enum": [
+                        "samples",
+                        "estimate",
+                        "other"
+                      ]
+                    }
+                  }
+                }
+              },
+              "counts": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "units": {
+                "type": "string",
+                "maxLength": 40
+              }
+            }
+          }
+        },
+        "grade_tonnage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cutoffs",
+            "tonnes",
+            "grade"
+          ],
+          "description": "Validation / estimate report: tonnes and mean grade above each cutoff (same lengths).",
+          "properties": {
+            "cutoffs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "number"
+              }
+            },
+            "tonnes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "grade": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "cutoff_units": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "tonnage_units": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "grade_units": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "marked_cutoff": {
+              "type": "number",
+              "description": "The cutoff to mark on the curve."
+            }
+          }
+        }
+      }
     },
     "outcome": {
       "type": "object",
@@ -832,9 +1236,477 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "composite"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "disclosure"
+        ],
+        "properties": {
+          "disclosure": {
+            "required": [
+              "domain",
+              "sample_population",
+              "compositing",
+              "capping",
+              "metal_removed",
+              "declustering",
+              "transform",
+              "below_detection",
+              "assumptions",
+              "limitations"
+            ]
+          },
+          "parameters": {
+            "required": [
+              "length"
+            ],
+            "properties": {
+              "length": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "decluster"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "disclosure"
+        ],
+        "properties": {
+          "disclosure": {
+            "required": [
+              "domain",
+              "sample_population",
+              "compositing",
+              "capping",
+              "metal_removed",
+              "declustering",
+              "transform",
+              "below_detection",
+              "assumptions",
+              "limitations"
+            ]
+          },
+          "parameters": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "type": [
+                  "string",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "top_cut"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "disclosure"
+        ],
+        "properties": {
+          "disclosure": {
+            "required": [
+              "domain",
+              "sample_population",
+              "compositing",
+              "capping",
+              "metal_removed",
+              "declustering",
+              "transform",
+              "below_detection",
+              "assumptions",
+              "limitations"
+            ]
+          },
+          "parameters": {
+            "required": [
+              "variable",
+              "cap"
+            ],
+            "properties": {
+              "variable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "cap": {
+                "type": [
+                  "number",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "domain"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "disclosure"
+        ],
+        "properties": {
+          "disclosure": {
+            "required": [
+              "domain",
+              "sample_population",
+              "compositing",
+              "capping",
+              "metal_removed",
+              "declustering",
+              "transform",
+              "below_detection",
+              "assumptions",
+              "limitations"
+            ]
+          },
+          "parameters": {
+            "required": [
+              "domains"
+            ],
+            "properties": {
+              "domains": {
+                "type": [
+                  "string",
+                  "object",
+                  "array"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "anisotropy_field"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "disclosure"
+        ],
+        "properties": {
+          "disclosure": {
+            "required": [
+              "domain",
+              "sample_population",
+              "compositing",
+              "capping",
+              "metal_removed",
+              "declustering",
+              "transform",
+              "below_detection",
+              "assumptions",
+              "limitations"
+            ]
+          },
+          "parameters": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "type": [
+                  "string",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "neighbourhood"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "outcome": {
+                  "properties": {
+                    "fitted": {
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "fitted"
+                  ]
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "disclosure"
+        ],
+        "properties": {
+          "disclosure": {
+            "required": [
+              "domain",
+              "sample_population",
+              "compositing",
+              "capping",
+              "metal_removed",
+              "declustering",
+              "transform",
+              "below_detection",
+              "assumptions",
+              "limitations"
+            ]
+          },
+          "parameters": {
+            "required": [
+              "ellipsoid",
+              "min_samples",
+              "max_samples"
+            ],
+            "properties": {
+              "ellipsoid": {
+                "type": "object",
+                "required": [
+                  "ranges"
+                ],
+                "properties": {
+                  "ranges": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "description": "Major, semi-major and minor search radii."
+                  },
+                  "azimuth": {
+                    "type": "number"
+                  },
+                  "dip": {
+                    "type": "number"
+                  },
+                  "plunge": {
+                    "type": "number"
+                  }
+                }
+              },
+              "min_samples": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max_samples": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sectors": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_per_sector": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_per_hole": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "properties": {
           "kind": {
             "enum": [
+              "composite",
+              "decluster",
+              "top_cut",
+              "domain",
+              "anisotropy_field",
+              "neighbourhood",
               "variogram",
               "validation",
               "estimate_report"
