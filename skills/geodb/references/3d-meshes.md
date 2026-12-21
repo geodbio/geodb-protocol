@@ -481,7 +481,18 @@ stated, and never runs or judges it.
    semi-major, minor] and `azimuth`, `dip`, `plunge`; `min_samples`,
    `max_samples`, and `sectors`, `max_per_sector`, `max_per_hole` when
    used), then the variogram, the estimate, the validation and the report;
-   each with the full disclosure. **State the result as numbers in
+   each with the full disclosure. **Angles** (one convention): `azimuth` =
+   the major axis's bearing clockwise from grid north, `dip` = its tilt
+   below horizontal, positive down, `plunge` = the turn about it, clockwise
+   looking along it. **geoDB draws two of them in 3D:** an
+   `anisotropy_field` with one `"role": "field"` output (a CSV or Parquet
+   project file, columns `x`, `y`, `z`, `azimuth`, `dip`, `plunge`, and
+   optionally `range_major`, `range_semi`, `range_minor`, in the local
+   grid; upload it FIRST and name its id as the output's `project_file`;
+   checked at filing) as ellipsoid glyphs, and a `neighbourhood` with
+   a `snapshot` of the composites it searches (columns `x`, `y`, `z` and
+   `hole`) as an ellipsoid the user moves to any block, seeing which samples
+   it would take. **State the result as numbers in
    `results`**, so geoDB draws it instead of only showing your picture:
    `tables` (any step: `title`, `columns`, `rows`), a variogram's
    `experimental` (per direction, in the order of `directions`: `label`,
@@ -564,12 +575,21 @@ sandbox, and what you make is filed as above (a `ModelRun` of kind
    takes responsibility for it: the filed recipe, the pinned environment
    and the input snapshot are there so that person can see exactly what
    was done and reproduce it.
-6. **Every choice is proposed, never taken:** domains, caps, the search
+6. **A folded or bent body:** turn the ellipsoid with the local geology
+   (dynamic anisotropy) rather than one orientation for the whole body.
+   `recipes/anisotropy_field.py` builds the orientation field from the
+   measured planes and fold axes in `structural-model-inputs/` (it
+   interpolates normal vectors, never angles), writes the `field` file,
+   and estimates by block-by-block rotation first (seconds), or one
+   non-stationary model at point support second; not SPDE. `ENGINES.md`
+   "Folded bodies" has the measurements: report the hinge and the limbs
+   apart, and claim a better local estimate, never a better total.
+7. **Every choice is proposed, never taken:** domains, caps, the search
    plan, the estimator, the cutoff and the classes are the user's, each
    with its evidence (topic `resource-estimation`). File the variogram, the
    validation and the estimate report as their own runs, and the block
    table as a `BlockModel`; say what each is not.
-7. **Filing what you made.** Plan it before the first run, not from a
+8. **Filing what you made.** Plan it before the first run, not from a
    refused dry run. Each run's recipe is the script you ran, opened with its
    pinned environment: a `# /// script` header with `requires-python` and
    `dependencies` naming every package it imports (gstlearn and numpy

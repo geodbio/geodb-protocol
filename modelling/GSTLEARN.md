@@ -42,7 +42,10 @@ record it in the run's environment.
 | The search minimum is not enforced with sectors | `NeighMoving` compares `nmini` with the samples inside the ellipse BEFORE the per-sector cap (`nsmax`), so a target whose sectors keep fewer than the minimum is kriged, cross-validated or used to condition a simulation anyway (found by a cold test 2026-12-03: 555 blocks kriged from 2 to 5 samples against a minimum of 6, some from one hole; reproduced on a synthetic sparse corner; upstream `NeighMoving::_moving` checks `nsel` again after `_movingSectorNsmax` without lowering it). A target with no sample at all is refused, except in `simtub`, which draws it unconditionally | Count what the search keeps and refuse short targets yourself: `gl.test_neigh(db, grid, model, neigh)` writes `<tag>.<var>.Number` per target, the count of the kriging system. `krige_blocks`, `cross_validate`, `simulate` and `cokrige_blocks` in the recipe do this, leave a short target unestimated (NaN) and count it (`below_minimum`; `uncertainty` reports `blocks_not_simulated`). `test_neigh` ignores the cross-validation flags (it counts the target and its own hole), so `cross_validate` counts each left-out sample or hole against the rest (`_xvalid_samples_used`) |
 | Outputs become the Z variables | `xvalid` and `rawToGaussian` set their output columns as the database's Z locator, so a second run works on the first run's outputs | Before each run: `db.setLocator(name, gl.ELoc.Z, cleanSameLocator=True)` |
 | Output names repeat | A second `kriging` with the same naming convention on the same grid adds new columns; `getColumn` with the old name returns the FIRST run | Give each run its own `NamingConvention`, or `db.deleteColumns(['Tag.*'])` after reading |
-| Rotation convention | `angles=[a, b, c]`: `a` turns the major axis counter-clockwise from east (+X); a positive `b` plunges it downward; `c` rolls the semi-major axis up | From azimuth (clockwise from north) and dip (below horizontal): `angles=[90 - azimuth, dip, 0]`. Check it: evaluate `model.evalCov` along the intended axis |
+| Rotation convention | `angles=[a, b, c]`: `a` turns the major axis counter-clockwise from east (+X); a positive `b` plunges it downward; `c` rolls the semi-major axis up | From geoDB's azimuth (clockwise from north), dip (below horizontal) and plunge (the turn about the major axis, clockwise looking along it): `angles=[90 - azimuth, dip, plunge]`, ranges [major, semi-major, minor] (measured 2026-12-20: equal covariances, error 1e-16; `recipes/anisotropy_field.py` `gst_angles`). Check it: evaluate `model.evalCovMat` along the intended axis |
+| Non-stationary angles at MODEL level | `model.makeAngleNoStatDb(...)` fails ("You have to define a Db") or silently does nothing: the estimate equals the stationary one | Attach at the COVARIANCE level: `cv = model.getCovAniso(i); cv.attachNoStatDb(lattice); cv.makeAngleNoStatDb('a0', 0); cv.makeAngleNoStatDb('a1', 1)` (column name first, then the angle index), and check `model.toString()` lists the angle |
+| Non-stationary model with BLOCK support | Each discretisation point re-evaluates the non-stationary covariance: 31 times slower than point support for the same accuracy | Point support with NoStat; or the block-by-block rotation route |
+| `krigingSPDE` with `ECov.EXPONENTIAL` | Returns 0 but prints a "Linkage error" and the estimates are NaN or garbage | `ECov.MATERN, param=0.5` (exponential in 3D); take the LAST `...estim` column |
 | Ranges | Spherical: where the sill is reached. Exponential and Gaussian: PRACTICAL ranges, the covariance exactly 5% of the sill at the range: `exp(-k h / a)` and `exp(-(k h / a)^2)` with `k` = 2.995732 and 1.730818 (`model.getCovAniso(0).getScadef()`; ln 20 and sqrt(ln 20) to six decimals) | `recipes/variogram.py` and `recipes/resource_estimation.py` use the same `k` (`PRACTICAL_RANGE_SCALE`; the demo checks all three shapes against gstlearn's `evalCov`). Many texts use 3 instead (5e-4 apart in covariance): convert when numbers come from another package |
 | `krigtest` on block rank 0 | Answers with the LAST block's kriging system (measured 2026-12-04: ranks 0 and n-1 return the same samples and weights), so a check over `range(0, n)` reports a false difference on block 0 | `krigtest` in the recipe asks rank 0 of a two-block copy of the grid shifted one block west (there it is the last block); call gstlearn's `krigtest` through it |
 | `Model.fit` unconstrained | On one synthetic test with a true range of 120 it returned a range of 753 and a total sill 1.8 times the variance | Never file an automatic fit unread. Use `recipes/variogram.py` (the sill tied to the declustered variance), or pass `gl.Constraints` and plot the fit over the experimental points |
@@ -148,6 +151,16 @@ model of coregionalisation with valid sill matrices (print `model.toString()`
 and state it); `gl.kriging` with that model cokriges (tutorial
 `Tuto_CoKriging`). **Collocated cokriging:** `option.setColCok(ranks)` with
 the secondary known at every target (tutorial `Tuto_ColCok`).
+
+### A folded or bent body: a locally varying orientation
+
+`recipes/anisotropy_field.py`: the orientation field from the measured planes
+in `structural-model-inputs/` (`normals_from_inputs`, `axis_from_inputs`,
+`interpolate_normals`, `field_angles`), the `field` file geoDB draws
+(`write_field`), then ROUTE 1, block-by-block rotation (`krige_rotated`: one
+`kriging` per 2.5 degree orientation group, the others masked with
+`grid.setLocator('sel', gl.ELoc.SEL)`), or ROUTE 2, one non-stationary model at
+point support (`krige_nostat`). Measured in `ENGINES.md` "Folded bodies".
 
 ### Validating
 

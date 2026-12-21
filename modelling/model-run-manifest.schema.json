@@ -360,7 +360,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 50,
-            "description": "What the file is. \"mesh\" is the .glb a mesh layer draws; \"block_model\" the CSV or Parquet file a block model draws (one row per block); \"figure\" an image; \"table\" a table; \"snapshot\" the input snapshot of one pull (a Parquet file)."
+            "description": "What the file is. \"mesh\" is the .glb a mesh layer draws; \"block_model\" the CSV or Parquet file a block model draws (one row per block); \"figure\" an image; \"table\" a table; \"snapshot\" the input snapshot of one pull (a Parquet file); \"field\" an anisotropy field's lattice (a CSV or Parquet file with columns x, y, z, azimuth, dip, plunge and optionally range_major, range_semi, range_minor, in the project local grid; azimuth = the major axis's bearing clockwise from grid north, dip = its tilt below horizontal, positive down, plunge = the turn about it, clockwise looking along it), which geoDB draws as glyphs."
           },
           "sha256": {
             "type": "string",
@@ -1661,13 +1661,16 @@
                     "description": "Major, semi-major and minor search radii."
                   },
                   "azimuth": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Bearing of the major axis, degrees clockwise from grid north."
                   },
                   "dip": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Tilt of the major axis below horizontal, degrees, positive down."
                   },
                   "plunge": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Turn of the other two axes about the major axis, degrees, clockwise looking along it."
                   }
                 }
               },
@@ -1681,7 +1684,8 @@
               },
               "sectors": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "1 = none; 4 = quadrants of the major / semi-major plane; 8 = octants (those quadrants above and below it); n = n equal wedges around the minor axis."
               },
               "max_per_sector": {
                 "type": "integer",

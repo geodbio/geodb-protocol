@@ -303,6 +303,14 @@ def kriging_quality(weights, lhs, rhs, block_variance):
             'negative_weight_sum': float(weights[weights < 0].sum()), 'weight_sum': float(weights.sum())}
 
 
+def matrix(m):
+    """A gstlearn matrix (a ``KrigTest`` result's ``wgt`` / ``lhs`` / ``rhs`` /
+    ``var``) as a numpy array, read straight from its values. Never
+    ``.toTL()``: that is only attached by ``import gstlearn.conv``, which needs
+    pandas and scipy; without them it is a stub that returns None."""
+    return np.array(m.getValues(False), dtype=float).reshape(m.getNRows(), m.getNCols())
+
+
 def neighbourhood_analysis(db, grid, variogram, plans, blocks, *, discretisation=(4, 4, 2)):
     """Kriging neighbourhood analysis: for each candidate search ``plan`` and
     each test block (ranks in ``grid``: pick well-informed, average and poorly
@@ -321,9 +329,9 @@ def neighbourhood_analysis(db, grid, variogram, plans, blocks, *, discretisation
             if res.nech < 1:
                 rows.append({**row, 'samples': 0})
                 continue
-            rows.append({**row, **kriging_quality(np.asarray(res.wgt.toTL()).ravel(), np.asarray(res.lhs.toTL()),
-                                                  np.asarray(res.rhs.toTL()).ravel(),
-                                                  float(np.asarray(res.var.toTL()).ravel()[0]))})
+            rows.append({**row, **kriging_quality(matrix(res.wgt).ravel(), matrix(res.lhs),
+                                                  matrix(res.rhs).ravel(),
+                                                  float(matrix(res.var).ravel()[0]))})
     return rows
 
 
@@ -409,9 +417,9 @@ def independent_check(db, grid, variogram, plan, blocks, *, size, discretisation
         if res.nech < 2 or short_of_minimum(res.nech, plan):          # krige_blocks leaves these unestimated
             continue
         used = np.asarray(res.nbgh, dtype=int)
-        weights = np.asarray(res.wgt.toTL()).ravel()
+        weights = matrix(res.wgt).ravel()
         theirs = float(weights @ values[used])
-        rhs, lhs = np.asarray(res.rhs.toTL()).ravel(), np.asarray(res.lhs.toTL())
+        rhs, lhs = matrix(res.rhs).ravel(), matrix(res.lhs)
         their_explained = float(2 * weights @ rhs - weights @ lhs @ weights)
         ours, _std, our_explained = numpy_block(points[used], values[used], variogram, xyz[int(block)], size,
                                                 discretisation=discretisation)
@@ -538,7 +546,7 @@ def expected_block_variance(db, grid, variogram, plan, block, *, discretisation=
     size (the block-to-block covariance): what the estimates' variance is
     compared with. Krige's relationship in one number."""
     res = krigtest(db, grid, gst_model(variogram), search(variogram, plan), block, block_option(discretisation))
-    return float(np.asarray(res.var.toTL()).ravel()[0])
+    return float(matrix(res.var).ravel()[0])
 
 
 def validation_checks(estimate, nn, composites, weights, *, block_xyz, composite_xyz, swath_width,
