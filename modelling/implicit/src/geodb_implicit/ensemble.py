@@ -136,12 +136,23 @@ def fault_normals(data, name):
     return normals, part[["X", "Y", "Z"]].to_numpy(dtype=float)
 
 
+def axial_mean(normals):
+    """The AXIAL mean of plane normals (0.2.1): the principal axis of the
+    orientation tensor, pointing up. A plain vector mean of upward normals
+    cancels for a steep plane logged dipping either way (85 E and 85 W
+    averaged to a flat plane); the axis does not."""
+    _values, axes = np.linalg.eigh(normals.T @ normals)
+    axis = axes[:, -1]
+    if axis[2] < 0:
+        axis = -axis
+    return axis / np.linalg.norm(axis)
+
+
 def mean_dip(normals):
-    """Dip (degrees) of the mean of the normals, or None."""
+    """Dip (degrees) of the axial mean of the normals, or None."""
     if not len(normals):
         return None
-    mean = normals.mean(axis=0)
-    mean /= np.linalg.norm(mean)
+    mean = axial_mean(normals)
     return float(np.degrees(np.arccos(np.clip(abs(mean[2]), 0, 1))))
 
 
@@ -206,10 +217,14 @@ def plan(data, *, displacement_ranges=None, dip_ranges=None, contact_tolerance=N
             dip_from = "held fixed as measured: the project states no dip range"
             if dip_low is not None or dip_high is not None:
                 dip_from += f" (only one end of a dip range is stated: min {dip_low}, max {dip_high})"
-        if dip is not None:
-            if measured is None:
+        if dip is not None and measured is None:
+            if dip_from == "the user's range":
                 raise ModelInputError(f"A dip range is given for {name}, which has no measured orientation to "
                                       "turn: give it orientations first, or leave its dip fixed.")
+            # A range stated on the project never stops the ensemble (review): it is said and held.
+            dip, dip_from = None, (f"held fixed: the project states a dip range {dip[0]:g} to {dip[1]:g} but the "
+                                   "fault has no measured orientation to turn")
+        if dip is not None:
             if dip[0] == dip[1]:
                 dip, dip_from = None, f"held fixed: {dip_from} {dip[0]:g} to {dip[1]:g} has no width"
         faults.append(FaultSpread(name=name, displacement=displacement, displacement_from=d_from, dip=dip,
@@ -280,8 +295,7 @@ def _rotation(axis, angle):
 def dip_turn(normals, target):
     """The rotation (3x3) about the fault's strike line taking the mean
     normal's dip to ``target`` degrees."""
-    mean = normals.mean(axis=0)
-    mean /= np.linalg.norm(mean)
+    mean = axial_mean(normals)
     horizontal = np.array([mean[0], mean[1], 0.0])
     if np.linalg.norm(horizontal) < 1e-9:                # a flat fault: any horizontal strike
         horizontal = np.array([1.0, 0.0, 0.0])
