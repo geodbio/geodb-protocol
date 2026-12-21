@@ -258,6 +258,50 @@ functions you can import.
 | trimesh | any, without embree | `contains` (point in mesh) falls back to a slow ray test: reported taking minutes and running out of memory on about 400,000 points in a chat sandbox. Use `recipes/domain_coding.py`, or install the ray accelerator with the user's go |
 | any | | picking the azimuth with the longest range fitted to each direction alone picks the semi-major axis on noisy data (3 of 10 seeded realisations in our tests); fit each candidate orientation to the whole fan instead |
 
+## Folded bodies: a locally varying orientation (2026-12-20)
+
+Measured with gstlearn 1.11.1 in a sandbox capped like a chat sandbox (2 vCPU,
+7 GB), on a synthetic folded layer (wavelength 300 m, dips to 40 degrees,
+24 m thick) with a known truth: 70 vertical holes, 840 composites, 7,200
+blocks of 10 x 10 x 4 m, ordinary kriging, the same exponential model and the
+same search for every method. Re-run: `benchmark/dynamic_anisotropy/`.
+
+| method | RMSE | r | hinge | limb | time | peak memory |
+|---|---|---|---|---|---|---|
+| stationary, horizontal | 0.357 | 0.58 | 0.234 | 0.420 | 2 s | 0.5 GB |
+| stationary, best single tilt (an oracle) | 0.314 | 0.66 | 0.374 | 0.297 | 2 s | 0.5 GB |
+| block-by-block rotation (2.5 degree bins) | **0.223** | **0.84** | 0.230 | 0.223 | 3 s | 0.5 GB |
+| NoStat angles, lattice 10 m, POINT support | 0.225 | 0.84 | 0.23 | 0.226 | 6 s | 0.5 GB |
+| NoStat angles, lattice 20 m, block support | 0.245 | 0.80 | 0.280 | 0.232 | 170-210 s | 0.5 GB |
+| NoStat field DERIVED from 80 noisy dips | 0.247 | 0.80 | 0.249 | 0.245 | 174 s | 0.5 GB |
+| SPDE, Matern nu 0.5 | 0.306 | 0.72 | 0.307 | 0.312 | 207 s | 4.2 GB |
+
+Seeds 2 and 3 ranked the methods the same. Drilled by INCLINED holes instead
+(60 degrees across the fold, `recipes/anisotropy_field.py --demo`, the field
+derived from 80 noisy dips): stationary 0.324 / 0.416 / 0.417 (seeds 1-3),
+block-by-block rotation 0.277 / 0.353 / 0.333, NoStat point support 0.278 /
+0.357 / 0.337, in 2-3 s and 4 s.
+
+- **Teach first: block-by-block rotation** (`krige_rotated`): best on every
+  seed, seconds, no lattice, each group an ordinary stationary model. Look at a
+  section for seams between groups.
+- **Second: NoStat angles at POINT support** (`krige_nostat`): one model, no
+  seams, the same accuracy. Keep the lattice spacing at most a third of the
+  range across the layer. Never block discretisation under NoStat (30 times
+  slower, nothing gained).
+- **Not SPDE for an estimate** (worse, 4 GB, needs Matern; keep it for
+  simulation after its own benchmark).
+- **The gain is on the limbs.** At the hinge the stationary model was as good:
+  report hinge and limb separately.
+- **Grade-tonnage moved by 1 to 2 tonnage points** (smoothing dominates):
+  claim a better local estimate and shape, never a better total.
+- **Deriving the field is safe:** interpolate the NORMAL VECTORS of the dip
+  measurements (radial basis, smoothing 1), renormalise, then read the angles;
+  never interpolate angles (an azimuth wraps). It scored within 0.002 of the
+  true field.
+- **Unfolding** wins only for tight folds and thin tabular bodies, where
+  samples on opposite limbs are close in a straight line; not measured here.
+
 ## Re-measure
 
     uv run benchmark/benchmark.py --sizes 2400,24900 --cases unit,grade --timeout 900 --out results.csv

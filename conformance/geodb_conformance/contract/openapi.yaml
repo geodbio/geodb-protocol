@@ -20142,6 +20142,84 @@ paths:
               schema:
                 type: integer
       x-geodb-extension: true
+  /api/v2/reports/{id}/markdown/:
+    get:
+      operationId: reports_markdown_retrieve
+      description: 'The report as Markdown: headings by section, the prose, each figure
+        with its link, each model run''s step card ({{run:<id>}}: stated parameters,
+        the decision, the version, its numbers as a table) and each 3D view, every
+        link resolving with the reader''s own geoDB access. A page at a time: `truncated`
+        says when it was cut; pass `section` (a section number) to read one section.
+        A view only — to change the report, update a ReportSection (only its signatories
+        may).'
+      summary: One report as live-linked Markdown (a view; geoDB stays its home)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: section
+        schema:
+          type: string
+        description: A section number, e.g. 14.2 (or its title). One the report does
+          not have is a 404 `not_found` naming the parameter; read without it for
+          the outline.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportMarkdown'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/reports/{id}/report-status/:
     get:
       operationId: reports_report_status_retrieve
@@ -44271,6 +44349,37 @@ components:
       - figures
       - report
       - sections
+      additionalProperties: false
+    ReportMarkdown:
+      type: object
+      properties:
+        report:
+          type: object
+          additionalProperties: {}
+        sections:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        section:
+          type: string
+          nullable: true
+        markdown:
+          type: string
+        truncated:
+          type: boolean
+        download_url:
+          type: string
+        note:
+          type: string
+      required:
+      - download_url
+      - markdown
+      - note
+      - report
+      - section
+      - sections
+      - truncated
       additionalProperties: false
     ReportSectionRevisions:
       type: object

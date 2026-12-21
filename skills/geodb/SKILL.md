@@ -311,10 +311,17 @@ templates; `GET /api/v2/reports/{id}/` reads the draft). Create a report;
 add, rename or remove (`retract`) a section; write a section's text with the
 `expected_revision` you read (changed since → `section_conflict`: re-read,
 merge, resend); add a figure from your data + a chart spec, then place it
-with its `{{fig:<handle>}}`; `publish` an INFORMAL report only when the user
-asks (its dry run returns the `confirm` to send). Only a key acting for a
-person writes reports; a compliance report is signed and published by people
-in the web app.
+with its `{{fig:<handle>}}`; place a filed model run's step card (its stated
+parameters, the chart geoDB draws, the decision, the version) with
+`{{run:<id>}}` in a section the user signs (the card already shows them: write
+the reasoning around it, never retype its numbers); `publish` an INFORMAL report only
+when the user asks, with `include` (`nothing` or `recipe`: what readers may
+download for each cited run; ask the user, there is no default) — its dry run
+returns the `confirm` for THAT choice and warns of any stale cited run. Read a
+report as live-linked Markdown at `reports/<id>/markdown/` (a view: change it
+through a section write, never by sending Markdown back). Only a key acting
+for a person writes reports; a compliance report is signed and published by
+people in the web app.
 
 **Project notes.** The same endpoint saves the user's PRIVATE notes:
 `model` `ProjectNote`, `create` with `title`, `body` (up to 20,000
