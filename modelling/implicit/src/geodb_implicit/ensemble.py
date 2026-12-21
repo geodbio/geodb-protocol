@@ -396,9 +396,41 @@ def realise(data, spread, rng):
 def realisation_checks(model, grid, data):
     """The checks each realisation reports, against the LOGGED data."""
     from . import checks
-    found = [checks.contacts_right_side(model, data)[0], checks.fault_trace_misfit(model, data)[0],
+    fit, fit_table = checks.fault_trace_misfit(model, data)
+    fit["fit_table"] = fit_table           # for fit_summary (the draws file keeps name / pass / detail)
+    found = [checks.contacts_right_side(model, data)[0], fit,
              checks.displacement_used_vs_stated(model)[0], checks.volume_partition(grid)[0]]
     return found
+
+
+def fit_summary(result):
+    """``(check, table)``: the fault-trace misfit over EVERY built realisation
+    (0.2.1). The table holds, per fault, its worst realisation's entry (by the
+    worst point), so :func:`checks.fault_fit_gate` gates the filing on it."""
+    from .checks import DETAIL_LIMIT, joined
+    worst, failing = {}, []
+    for r in result.built:
+        for c in r.checks:
+            if c.get("name") != "fault_trace_misfit":
+                continue
+            if not c.get("pass"):
+                failing.append(r.index)
+            for t in c.get("fit_table") or []:
+                if t.get("max") is None:
+                    continue
+                have = worst.get(t["fault"])
+                if have is None or t["max"] > have["max"]:
+                    worst[t["fault"]] = dict(t, realisation=r.index)
+    table = [worst[k] for k in sorted(worst)]
+    over = [t["fault"] for t in table if t.get("over")]
+    parts = [f"{t['fault']} worst in realisation #{t['realisation']}: median {t['median']} / 90th pct {t['p90']} / "
+             f"max {t['max']}" + (" OVER (" + ", ".join(t["over"]) + ")" if t.get("over") else "") for t in table]
+    check = {"name": "fault_trace_misfit_every_realisation", "pass": not failing and bool(table),
+             "detail": joined(parts, DETAIL_LIMIT - 200,
+                              lead=(f"{len(failing)} of {len(result.built)} realisations fail the fault fit; "
+                                    if failing else f"all {len(result.built)} realisations fit their faults; "),
+                              tail=(f"; over tolerance: {', '.join(over)}" if over else ""))}
+    return check, table
 
 
 def contacts_share(check):
@@ -650,6 +682,8 @@ def summary_checks(result, shell_outputs=None):
                     "detail": (f"logged contacts on the right side, per realisation: lowest {min(shares):.1%}, "
                                f"median {float(np.median(shares)):.1%}, highest {max(shares):.1%} (against the "
                                "logged contacts, not their jittered copies)")})
+    if any(c.get("name") == "fault_trace_misfit" for r in built for c in r.checks):
+        out.append(fit_summary(result)[0])
     partition_ok = [c["pass"] for r in built for c in r.checks if c["name"] == "volume_partition"]
     if partition_ok:
         out.append({"name": "volume_partition_every_realisation", "pass": all(partition_ok),

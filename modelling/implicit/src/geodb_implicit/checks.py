@@ -9,7 +9,10 @@ lists every one it gets wrong.
   out) tested a short step above and below: the model must give the unit
   logged above and the unit logged below. Per fault block.
 * ``fault_trace_misfit``: the distance from each mapped trace point and each
-  logged fault intercept to the modelled fault surface, per fault.
+  logged fault intercept to the modelled fault surface, per fault: passes
+  only when each fault's median, 90th percentile and worst point are within
+  :func:`fit_tolerances` (0.2.1); a failing fault names its worst points and
+  is filed only with the person's reason (:func:`fault_fit_gate`).
 * ``displacement_used_vs_stated``: per fault, the displacement the project
   states, the one used and where it came from; a fault with none stated is
   reported as modelled with no offset.
@@ -125,8 +128,47 @@ def fault_distance(model, name, points):
         return np.abs(value) / norm
 
 
+#: The fault-trace misfit tolerances (workspace-22 ruling, 2026-12-21): per fault, the
+#: median, the 90th percentile and the worst point of the distance from its mapped trace
+#: points and logged intercepts to the modelled fault, each at most max(floor, share x cell),
+#: the floors in metres (converted on a feet grid). A fault is a constraint the model is
+#: fitted to: a correct model sits far inside one cell (Kestrel: medians under 1 m, the
+#: worst point under 4 m, at a 30 m cell).
+FIT_FLOORS_M = {"median": 2.5, "p90": 5.0, "max": 10.0}
+FIT_CELL_SHARE = {"median": 0.1, "p90": 0.3, "max": 0.5}
+WORST_LISTED = 3
+_FEET_PER_METRE = 3.280839895
+
+
+def fit_tolerances(model, data):
+    """``{median, p90, max}`` in the grid's length unit for this model's cell."""
+    cell = float((np.prod(model.box[1] - model.box[0]) / model.nelements) ** (1 / 3))
+    per = _FEET_PER_METRE if str(data.length_unit).startswith("f") else 1.0
+    return {k: max(FIT_FLOORS_M[k] * per, FIT_CELL_SHARE[k] * cell) for k in FIT_FLOORS_M}
+
+
+def _where(row):
+    """Which input a fault location is: a trace point or a logged intercept."""
+    def whole(v):
+        return int(v) if isinstance(v, float) and v.is_integer() else v
+    if row.get("source") == "trace":
+        return {"source": "trace", "trace": whole(row.get("id")), "point": whole(row.get("point"))}
+    out = {"source": row.get("source") or "?", "id": whole(row.get("id"))}
+    if row.get("hole") is not None:
+        out.update(hole=row.get("hole"), depth=row.get("depth"))
+    return out
+
+
+def _where_text(w):
+    if w["source"] == "trace":
+        return f"trace {w.get('trace')} point {w.get('point')}"
+    if w.get("hole"):
+        return f"{w['hole']} at {w.get('depth')}"
+    return f"{w['source']} {w.get('id')}"
+
+
 def fault_trace_misfit(model, data, tolerance=None):
-    """(check, per-fault table)."""
+    """(check, per-fault table). ``tolerance``: a dict overriding :func:`fit_tolerances`."""
     locations = data.table("fault_locations")
     if not model.faults:
         return {"name": "fault_trace_misfit", "pass": True, "detail": "no fault in the model"}, []
@@ -134,43 +176,86 @@ def fault_trace_misfit(model, data, tolerance=None):
         return {"name": "fault_trace_misfit", "pass": False,
                 "detail": "no mapped trace point or logged intercept for any fault (orientations only): the "
                           "distance from the data to the modelled faults cannot be measured"}, []
-    tolerance = float(tolerance or max(5.0, (np.prod(model.box[1] - model.box[0]) / model.nelements) ** (1 / 3)))
+    tol = dict(fit_tolerances(model, data), **(tolerance or {}))
     table = []
     for fault in model.faults:
         rows = locations[locations["fault_name"] == fault.name]
         if not len(rows):
             table.append({"fault": fault.name, "points": 0})
             continue
-        d = fault_distance(model, fault.name, rows[["X", "Y", "Z"]].to_numpy(dtype=float))
-        d = d[np.isfinite(d)]
+        d_all = np.asarray(fault_distance(model, fault.name, rows[["X", "Y", "Z"]].to_numpy(dtype=float)),
+                           dtype=float)
+        finite = np.isfinite(d_all)
+        d = d_all[finite]
         by_source = {}
         sources = rows["source"] if "source" in rows else pd.Series(["?"] * len(rows), index=rows.index)
         for source in sorted(sources.unique()):
-            sd = fault_distance(model, fault.name, rows[sources == source][["X", "Y", "Z"]].to_numpy(float))
-            sd = sd[np.isfinite(sd)]
+            sd = d_all[(sources == source).to_numpy() & finite]
             if len(sd):
                 by_source[source] = round(float(np.median(sd)), 2)
-        table.append({"fault": fault.name, "points": len(rows), "measured": len(d),
-                      "median": round(float(np.median(d)), 2) if len(d) else None,
-                      "p90": round(float(np.percentile(d, 90)), 2) if len(d) else None,
-                      "max": round(float(d.max()), 2) if len(d) else None, "median_by_source": by_source})
-    medians = [t["median"] for t in table if t.get("median") is not None]
+        entry = {"fault": fault.name, "points": len(rows), "measured": len(d),
+                 "median": round(float(np.median(d)), 2) if len(d) else None,
+                 "p90": round(float(np.percentile(d, 90)), 2) if len(d) else None,
+                 "max": round(float(d.max()), 2) if len(d) else None, "median_by_source": by_source}
+        if len(d):
+            entry["over"] = [k for k in ("median", "p90", "max") if entry[k] > tol[k]]
+            if entry["over"]:
+                order = np.argsort(np.where(finite, d_all, -np.inf))[::-1][:WORST_LISTED]
+                records = rows.to_dict("records")
+                entry["worst"] = [dict(_where(records[i]), distance=round(float(d_all[i]), 2)) for i in order
+                                  if np.isfinite(d_all[i])]
+        table.append(entry)
     unmeasured = [t["fault"] for t in table if t.get("median") is None]
+    over = [t["fault"] for t in table if t.get("over")]
     parts = []
     for t in table:
         if t.get("median") is None:
             parts.append(f"{t['fault']} not measured ({t['points']} points, none where the fault reaches)")
             continue
         beyond = t["points"] - t["measured"]
-        parts.append(f"{t['fault']} median {t['median']} / 90th pct {t['p90']} / max {t['max']} over "
-                     f"{t['measured']} points" + (f" ({beyond} beyond where the fault reaches, left out)"
-                                                  if beyond else ""))
-    check = {"name": "fault_trace_misfit", "pass": bool(medians and max(medians) <= tolerance and not unmeasured),
-             "detail": joined(parts, DETAIL_LIMIT,
+        text = (f"{t['fault']} median {t['median']} / 90th pct {t['p90']} / max {t['max']} over "
+                f"{t['measured']} points" + (f" ({beyond} beyond where the fault reaches, left out)"
+                                             if beyond else ""))
+        if t.get("over"):
+            text += (" OVER (" + ", ".join(t["over"]) + "); worst: "
+                     + ", ".join(f"{_where_text(w)} {w['distance']}" for w in t.get("worst", [])))
+        parts.append(text)
+    tail = (f" (tolerances: median {tol['median']:.1f}, 90th pct {tol['p90']:.1f}, max {tol['max']:.1f}, in "
+            f"{data.length_unit})" + (f"; over tolerance: {', '.join(over)}" if over else ""))
+    check = {"name": "fault_trace_misfit", "pass": bool(table and not over and not unmeasured),
+             "detail": joined(parts, DETAIL_LIMIT - len(tail),
                               lead="distance from the mapped trace points and logged intercepts to each modelled "
-                                   "fault: ",
-                              tail=f" (tolerance {tolerance:.1f}, in {data.length_unit})")}
+                                   "fault: ", tail=tail)}
     return check, table
+
+
+FIT_DECISION = "filed although its fault-trace misfit is over tolerance"
+
+
+def fault_fit_gate(table, accepted):
+    """The filing gate of a failed fault fit (workspace-22 ruling): a fault over
+    tolerance is filed only with the PERSON's stated reason, ``accepted``
+    ``{fault: reason}`` (asked in plain words, quoted, never written by the AI
+    on its own). ``{undecided: [fault], worst: {fault: [point]}, decisions:
+    [entry]}``: each accepted fault becomes a decision-log entry."""
+    accepted = {k: str(v).strip() for k, v in (accepted or {}).items() if str(v or "").strip()}
+    undecided, worst, decisions = [], {}, []
+    for t in table:
+        if not t.get("over"):
+            continue
+        worst[t["fault"]] = t.get("worst", [])
+        reason = accepted.get(t["fault"])
+        if not reason:
+            undecided.append(t["fault"])
+            continue
+        decisions.append({
+            "choice": f"fault {t['fault']}: {FIT_DECISION} ({', '.join(t['over'])})",
+            "alternatives": ["fix the inputs or the model and build again", "leave the fault out"],
+            "reason": f"Reason given by the person: {reason}",
+            "effect": (f"the modelled fault is median {t['median']} / 90th pct {t['p90']} / max {t['max']} from "
+                       "its trace points and intercepts; worst: "
+                       + ", ".join(f"{_where_text(w)} {w['distance']}" for w in t.get("worst", [])))[:1000]})
+    return {"undecided": undecided, "worst": worst, "decisions": decisions}
 
 
 def displacement_used_vs_stated(model):
