@@ -16,8 +16,8 @@ for another way in.
 
 Reports drafted this way are **informal**: no Qualified Person, no attestation,
 shareable as soon as they say something. A filed NI 43-101 / SK-1300 / JORC report —
-every section signed by a QP — is a different track, and its attestation is always a
-person's act in geoDB.
+every section signed off by a QP — is a different track: you may draft it, but
+signing is always a person's act in geoDB.
 
 The section guidance you write is shown to whoever fills the section (you, or the
 person editing by hand). Make it say what the section is *for*, not what it is called.
@@ -96,8 +96,18 @@ saved map AND a captured map figure for print — both, not either.
    wrote, so the person can check them before they sign. Read `reports/<id>/report-status/` again to
    confirm nothing you cited is missing.
 
-Signing locks a section: once a Qualified Person attests it, it is read-only for
-everyone, and attesting is always their act in the geoDB web app.
+Signing locks a section: once a Qualified Person signs it off, it is read-only for
+everyone, and that is always their act in the geoDB web app.
+
+**Getting a compliance report signed** is people's work, on the web, in this
+order. A report manager sets the effective date and assigns Qualified Persons to
+sections from the report's Signing block (each needs a certification on their
+own account first). Each QP accepts under "My QP assignments", reads and signs
+off each section, prints their signature page, signs it by hand, and they or a
+manager upload the scan. Then a manager publishes. Draft every section first,
+tell the user these steps, and read `reports/<id>/report-status/`: its `signing`
+block lists who still owes what. Never say a report meets a standard: the
+Qualified Persons judge that.
 
 **Starting a report and allocating it.** The templates a person may start from
 come with `describe` of `Report`, each naming its family: the technical-report standards
@@ -132,5 +142,5 @@ again. Make the figures first, from data you actually queried; their data is
 stored with them, and the prose places them by their handle. Removing a section
 keeps its text and history and can be undone; ask the user first. On a
 compliance report what you write is flagged for the QP to review, and an
-attested section is read-only; attesting a section is always a person's act in
+attested section is read-only; signing one off is always a person's act in
 the geoDB web app, never yours.

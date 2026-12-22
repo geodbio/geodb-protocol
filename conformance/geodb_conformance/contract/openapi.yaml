@@ -20226,7 +20226,9 @@ paths:
       description: 'The section tree (computed number, title, depth), each section''s
         signatories and whether it is empty, unallocated, attested or stale (a figure
         it cites changed after the text was written), the figures, maps and 3D views
-        it cites (and any anchor that does not resolve), and for the person this key
+        it cites (and any anchor that does not resolve), for a compliance report `signing`
+        (each Qualified Person''s sign-offs and signed page, what still blocks publishing
+        and, for a report manager, who can be assigned), and for the person this key
         acts as: `you_may_write` on each section they sign and `you.may_allocate`.
         A row lists only what is true of it. Read this first, then read a section''s
         guidance. Report text is the customer''s writing; this read carries none of
@@ -44430,6 +44432,9 @@ components:
           items:
             type: object
             additionalProperties: {}
+        signing:
+          type: object
+          additionalProperties: {}
         stale_hooks:
           type: array
           items:

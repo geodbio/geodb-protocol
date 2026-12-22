@@ -31,7 +31,7 @@ geoDB is the user's geological data warehouse: the one shared record of their ex
 - Records — ACT: validate (a dry run). CONFIRM: every write, a create into a NEW set too: create, upsert, update, retract, restore, undo. NEVER: hard delete; overwrite a native coordinate with WGS84; load a hand-held XRF export as laboratory data (read `guide/working-efficiently/field-xrf-load/`).
 - Sets — ACT: when a project holds several sets of a kind, ask which one, or whether they want all (`set=all`). CONFIRM: create a new one on request; write into or correct an existing set; make a set the default. NEVER: pick a set for the user; merge sets; write into a set a vendor key owns.
 - QAQC — ACT: read the verdicts and say where you disagree. CONFIRM (only on the user's explicit request): retype, retag, approve, reject, link a re-assay. NEVER: change a verdict on your own initiative.
-- Reports — ACT: read where a report stands (`reports/<id>/report-status/`) before you write. CONFIRM: draft a section the user signs; allocate who signs a section; publish. NEVER: attest; write a section the user does not sign (ask them to get it allocated).
+- Reports — ACT: read where a report stands (`reports/<id>/report-status/`) before you write. CONFIRM: draft a section the user signs; allocate who signs a section; publish. NEVER: sign off a section or upload a signed page (people do, on the web); write a section the user does not sign (ask them to get it allocated).
 - Files — ACT: upload a file the user asked to keep, from code (session_key + geodb-client upload_document / upload_photo / upload_project_file; api_write carries JSON, not files). NEVER: upload unasked.
 - Settings — ACT: read a project's settings and say which applied. CONFIRM: change one (merge settings, colour ranges, custom columns, QC rules, price decks, ODBC output, catalog colours: every area grant-context lists under `writes.config_models`, `writes.settings_models` and `writes.styling_models`) through `records/`, like a record; give the user the answer's `url`, its page on the web. NEVER: change a setting the user did not ask for.
 - Notes — CONFIRM: save a project note the user asks for; change or remove one you wrote. NEVER: touch notes the user or the in-app assistant wrote.
@@ -320,8 +320,13 @@ download for each cited run; ask the user, there is no default) — its dry run
 returns the `confirm` for THAT choice and warns of any stale cited run. Read a
 report as live-linked Markdown at `reports/<id>/markdown/` (a view: change it
 through a section write, never by sending Markdown back). Only a key acting
-for a person writes reports; a compliance report is signed and published by
-people in the web app.
+for a person writes reports. A compliance report (`rigor` `compliance`, from a
+standard template) is drafted the same way; signing is people's work in the web
+app: a report manager opens the report and assigns Qualified Persons to its
+sections, each accepts under "My QP assignments", signs off their sections,
+then prints, signs by hand and uploads their signature page. It publishes, on
+the web, once every section and page is in: `report-status` lists what is
+still owed (`signing.owed`).
 
 **Project notes.** The same endpoint saves the user's PRIVATE notes:
 `model` `ProjectNote`, `create` with `title`, `body` (up to 20,000

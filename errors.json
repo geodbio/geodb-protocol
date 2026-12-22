@@ -241,16 +241,10 @@
       "remedy": "Add company=<id>, or project=<id> to read that project's company (GET /api/v2/grant-context/ lists both).",
       "retry": "no"
     },
-    "compliance_create_staff_only": {
-      "http": 403,
-      "meaning": "A compliance report (NI 43-101 / S-K 1300 / JORC) is started in the geoDB web app for now: through a key only geoDB staff may create one, since its sections are attested by Qualified People in the web app.",
-      "remedy": "Create an informal report instead (\"rigor\": \"informal\"), or tell the user to start the compliance report in the geoDB web app.",
-      "retry": "no"
-    },
     "compliance_publish_web_only": {
       "http": 409,
-      "meaning": "A compliance report (NI 43-101 / S-K 1300 / JORC) is published after every section's Qualified Person attests it \u2014 a person's act in the web app. An app publishes only informal reports.",
-      "remedy": "Tell the user the report is published in the geoDB web app, from the report's page, once each section's Qualified Person has attested it. You may keep drafting sections no QP has accepted.",
+      "meaning": "A compliance report (NI 43-101 / S-K 1300 / JORC) is published after every section's Qualified Person signs it off and their hand-signed page is uploaded: people's acts in the web app. An app publishes only informal reports.",
+      "remedy": "Tell the user the report is published in the geoDB web app, from the report's page, once each section is signed off and each Qualified Person's signed page is uploaded. `reports/{id}/report-status/` lists what is still owed (`signing.owed`). You may keep drafting sections that are not signed off.",
       "retry": "no"
     },
     "config_confirm_required": {
@@ -1348,7 +1342,7 @@
     "section_locked": {
       "http": 409,
       "meaning": "This report section cannot change through an outside app: a Qualified Person has attested it (signed sections are read-only), or an app tried to remove a section a QP has been assigned to. `offending.qp_state` says which.",
-      "remedy": "Leave this section as it is. Tell the user the QP withdraws an attestation, or removes the section, in the geoDB web app.",
+      "remedy": "Leave this section as it is. Tell the user the QP withdraws their sign-off, or a report manager removes the section, in the geoDB web app.",
       "retry": "no"
     },
     "serial_not_in_mirror": {
