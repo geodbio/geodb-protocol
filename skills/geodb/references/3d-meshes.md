@@ -502,9 +502,14 @@ stated, and never runs or judges it.
    (`domains`), `anisotropy_field` (`source`: the structural interpretation
    it follows), `neighbourhood` (`ellipsoid` with `ranges` [major,
    semi-major, minor] and `azimuth`, `dip`, `plunge`; `min_samples`,
-   `max_samples`, and `sectors`, `max_per_sector`, `max_per_hole` when
-   used), then the variogram, the estimate, the validation and the report;
-   each with the full disclosure. **Angles** (one convention): `azimuth` =
+   `max_samples`; ALWAYS `sectors` (1 = none) and `sector_mode`, as the
+   search really ran: `octants` (8, split above and below), `plan` (equal
+   wedges in plan view about the vertical) or `minor_axis` (equal wedges
+   about the search's minor axis in range units: gstlearn's sectors are
+   this); `max_per_sector`, `max_per_hole` when used; a neighbourhood that
+   leaves them unclear is filed with the warning
+   `run_search_sectors_unclear`), then the variogram, the estimate, the
+   validation and the report; each with the full disclosure. **Angles** (one convention): `azimuth` =
    the major axis's bearing clockwise from grid north, `dip` = its tilt
    below horizontal, positive down, `plunge` = the turn about it, clockwise
    looking along it. **geoDB draws two of them in 3D:** an

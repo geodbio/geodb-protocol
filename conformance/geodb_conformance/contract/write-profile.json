@@ -1712,6 +1712,11 @@
       "remedy": "Add the PEP 723 header to the recipe (`# /// script`, `requires-python`, `dependencies` as `name==version` for every package it imports, `# ///`), put the same packages and versions in the manifest's `environment.packages` with `environment.python`, and file the run again with an update of the layer.",
       "retry": "no"
     },
+    "run_search_sectors_unclear": {
+      "meaning": "(per-row warning) A search neighbourhood run was filed without saying how its sectors are cut (`detail` says which part): `parameters.sectors` is missing, so geoDB marks no picked samples, or `parameters.sector_mode` is not one it knows.",
+      "remedy": "State `sectors` (1 = no sectors) and `sector_mode` (\"octants\", \"plan\" or \"minor_axis\"; gstlearn's sectors are \"minor_axis\") as the search really ran, then file the run again with an update of the model run. Never guess: ask the user if you do not know.",
+      "retry": "no"
+    },
     "sample_link_changes": {
       "meaning": "(per-row warning, assay rename) An assay is linked to its sample by name, so renaming it moves its results: `from` is the sample of the old name, `to` the sample of the new one (null: no sample has that name and the assay is unlinked).",
       "remedy": "Tell the user which sample the results move to, or that they will be unlinked, before sending the rename; Undo puts the old name back.",

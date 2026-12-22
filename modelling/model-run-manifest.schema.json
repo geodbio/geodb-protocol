@@ -1685,7 +1685,10 @@
               "sectors": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "1 = none; 4 = quadrants of the major / semi-major plane; 8 = octants (those quadrants above and below it); n = n equal wedges around the minor axis."
+                "description": "Always state it: 1 = no sectors. With no \"sector_mode\": 4 = quadrants of the major / semi-major plane; 8 = octants (those quadrants above and below it); n = n equal wedges around the minor axis."
+              },
+              "sector_mode": {
+                "description": "How the sectors are cut. \"octants\": 8, quadrants of the major / semi-major plane split above and below it. \"plan\": n equal wedges in plan view about the vertical through the block, from the azimuth. \"minor_axis\": n equal wedges about the search's minor axis in range units (gstlearn's sectors)."
               },
               "max_per_sector": {
                 "type": "integer",

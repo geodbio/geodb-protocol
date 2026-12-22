@@ -86,8 +86,8 @@ PRACTICAL_RANGE_SCALE = {'exponential': 2.995732, 'gaussian': 1.730818}
 #: A search plan. Radii are along the variogram's axes; later passes multiply
 #: them by ``radius_factor`` and may relax ``min_samples``.
 DEFAULT_PASSES = (
-    {'radius_factor': 1.0, 'min_samples': 8, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4},
-    {'radius_factor': 2.0, 'min_samples': 4, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4},
+    {'radius_factor': 1.0, 'min_samples': 8, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4, 'sector_mode': 'minor_axis'},
+    {'radius_factor': 2.0, 'min_samples': 4, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4, 'sector_mode': 'minor_axis'},
 )
 
 
@@ -202,9 +202,17 @@ def search(variogram, plan, *, cross_validation=False):
     It always passes the anisotropy (``coeffs``, ``angles``): gstlearn 1.11.1's
     ``NeighMoving.create`` given a radius alone measures the search distance in
     the horizontal plane only, so in 3D it does not keep the nearest samples.
-    Sectors are angular sectors of the horizontal plane. With sectors the
+    gstlearn's sectors are equal wedges about the search's MINOR axis, measured
+    in range units from the major axis: flat, and with equal major and semi
+    ranges, they look like plan wedges; otherwise they are not (600 random
+    pairs, ``GSTLEARN.md``). There is no above / below split at 8. A
+    ``neighbourhood`` run filed for this search states ``sectors`` = the plan's
+    (1 = none), ``max_per_sector``, and ``sector_mode`` = ``"minor_axis"``;
+    a plan asking for ``"plan"`` or ``"octants"`` is refused here. With sectors the
     ellipse is turned by ``SECTOR_NUDGE_DEGREES`` (see there: without it
     gstlearn 1.11.1 can hang on gridded drilling)."""
+    if int(plan.get('sectors', 1)) > 1 and plan.get('sector_mode', 'minor_axis') != 'minor_axis':
+        raise ValueError('gstlearn cuts sectors about the minor axis only: sector_mode "minor_axis"')
     g = gl()
     aniso = variogram.get('anisotropy') or {}
     ranges = np.asarray(aniso.get('ranges') or max(variogram['structures'], key=lambda s: s['sill'])['ranges'],
@@ -770,15 +778,15 @@ def demo(seed=7):
     db = make_db(points, values, holes=holes)
     blocks = block_grid([10, 10, 5], [20, 20, 10], [25, 20, 10])
     xyz = centroids(blocks)
-    plans = [{'radius_factor': 1.25, 'min_samples': 4, 'max_samples': n, 'sectors': 8, 'max_per_sector': 4}
+    plans = [{'radius_factor': 1.25, 'min_samples': 4, 'max_samples': n, 'sectors': 8, 'max_per_sector': 4, 'sector_mode': 'minor_axis'}
              for n in (4, 8, 16, 24, 32)]
     kna = neighbourhood_analysis(db, blocks, raw, plans, [2512, 1287, 3730])
     out['kna'] = [{'max_samples': p['max_samples'],
                    'slope': float(np.nanmean([r.get('slope_of_regression', np.nan) for r in kna if r['plan'] == i])),
                    'efficiency': float(np.nanmean([r.get('kriging_efficiency', np.nan) for r in kna
                                                    if r['plan'] == i]))} for i, p in enumerate(plans)]
-    passes = ({'radius_factor': 1.25, 'min_samples': 8, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4},
-              {'radius_factor': 2.5, 'min_samples': 4, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4})
+    passes = ({'radius_factor': 1.25, 'min_samples': 8, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4, 'sector_mode': 'minor_axis'},
+              {'radius_factor': 2.5, 'min_samples': 4, 'max_samples': 24, 'sectors': 8, 'max_per_sector': 4, 'sector_mode': 'minor_axis'})
     kriged = krige_blocks(db, blocks, raw, passes=passes)
     nn = nearest_neighbour(points, values, xyz)
     out['independent_check'] = independent_check(db, blocks, raw, passes[0], range(0, 5000, 97), size=[20, 20, 10])
