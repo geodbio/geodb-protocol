@@ -116,6 +116,19 @@ What it means:
   convention with the user before relying on derived planes.
 - **The faults are where they were mapped**: within 1 m median of the
   trace points and logged intercepts.
+- **What the fault-trace misfit check measures** (geodb-implicit 0.2.1,
+  ruled 2026-12-21): per fault, the distance from each mapped trace point
+  and each logged intercept to the modelled fault surface, as the median,
+  the 90th percentile and the worst point. It PASSES only when each is
+  within its tolerance: median at most max(2.5 m, 0.1 cell), 90th pct at
+  most max(5 m, 0.3 cell), worst point at most max(10 m, 0.5 cell), in the
+  grid's unit (cell = the interpolation support's size, 30 m here, so 3.0
+  / 9.1 / 15.1 m). The correct Kestrel model above passes with a wide
+  margin; a model built under the wrong core-orientation convention (a
+  cold drive, 2026-12-21: F1 6.3 / 21.7 / 48.9 m) fails. A failing fault
+  names its worst points (trace id + point, or hole + depth): a bad model
+  and a bad input look different there. Until 0.2.1 the check judged the
+  median alone against one whole cell, and that model passed.
 - **The agreement sits near 0.95 with or without the faults**: the throws
   (15 to 40 m) move only the cells near each fault, and most of the
   disagreement is the KCG thickness. A whole-box score hides a fault; the

@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "geodb-implicit==0.2.0",
+#     "geodb-implicit==0.2.1",
 #     "geodb-client==0.3.14",
 #     "LoopStructural==1.12.0",
 #     "numpy==2.5.5",
@@ -52,7 +52,7 @@ import os
 import re
 import sys
 
-RECIPE_VERSION = '1.0'
+RECIPE_VERSION = '1.2'
 
 DEFAULTS = {
     'project': None,            # the project id (required)
@@ -97,6 +97,21 @@ def environment_check(env):
                        'installed versions differ from the header: '
                        + ', '.join(f'{n} {have} (pinned {want})' for n, (want, have) in sorted(off.items()))
                        + '; run it with `uv run` to get the pinned environment')}
+
+
+def pins_gate(env, options):
+    """Before ANY upload: a run whose installed packages are not the header's
+    pins is filed only with the user's yes (``--accept-warnings
+    run_environment_unpinned``), so the refusal never leaves uploaded files
+    behind (cold drive 2026-12-21: a pip venv's pyarrow 27 was refused at
+    filing after 30 uploads)."""
+    check = environment_check(env)
+    if check['pass'] or 'run_environment_unpinned' in options['accept_warnings']:
+        return
+    raise SystemExit('Nothing uploaded, nothing filed: ' + check['detail'] + '. geoDB files a run made in '
+                     'another environment only with the user\'s yes: run it with `uv run` (the pinned '
+                     'environment), or tell the user and, after their yes, add --accept-warnings '
+                     'run_environment_unpinned.')
 
 
 def arguments(argv):
@@ -292,6 +307,7 @@ def main(argv):
         return
     if options['confirm'] != token:
         raise SystemExit('The result differs from the one shown: run it again without --confirm. Nothing was filed.')
+    pins_gate(env, options)
     # Each file uploaded once (uploaded.json keeps the ids, so a retry after a cut-off
     # sends nothing twice); a refused upload stops the run.
     manifest['outputs'][0]['project_file'] = filing.upload_inputs(gx, p['project'], folder, snapshots, table_path,

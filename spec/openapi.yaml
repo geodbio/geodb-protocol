@@ -22354,7 +22354,8 @@ paths:
         the kinematics of a fault or shear zone (`movement_sense`, `displacement`
         with `displacement_min` / `displacement_max`, `slip_pitch` or `slip_trend`
         + `slip_plunge`, `extent_major` / `extent_intermediate` / `extent_minor`,
-        all lengths in `length_units`, each group with its `*_source`), `chronology_rank`
+        all lengths in `length_units`, each group with its `*_source`), `dip_min`
+        / `dip_max` (a plane feature''s stated dip range, degrees), `chronology_rank`
         (1 = youngest), `status` (observed, interpreted, inferred) and `status_set_by`
         (`person` or `ai`), `notes`, `url`, and `ties`: how many drill intercepts
         (`drill_structures`) and surface measurements (`structures`) are tied to it,
@@ -35656,6 +35657,12 @@ components:
         previous:
           type: string
           nullable: true
+        page_fit:
+          type: object
+          additionalProperties: {}
+          description: 'Present when a page asked without limit stopped early to fit
+            a connected AI''s tool result: the layers kept, the character budget and
+            the rule.'
         governance:
           type: object
           additionalProperties: {}
@@ -42489,6 +42496,16 @@ components:
         coordinate_system:
           type: object
           additionalProperties: {}
+        azimuths:
+          type: object
+          additionalProperties: {}
+          description: 'Which north the project''s survey and structure azimuths are
+            logged in (`azimuth_reference`: grid, map, true or unstated), the grid''s
+            turn from its base CRS north, the meridian convergence at the grid origin,
+            how far the norths can differ on the project (`ambiguity_degrees`), the
+            turn applied to logged azimuths at the origin, and a plain `warning` when
+            it is not stated and they can differ by 0.5 degrees or more. Grant callers
+            only.'
       required:
       - coordinate_system
       - project_id

@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "geodb-implicit==0.2.0",
+#     "geodb-implicit==0.2.1",
 #     "geodb-client==0.3.14",
 #     "LoopStructural==1.12.0",
 #     "numpy==2.5.5",
@@ -19,8 +19,9 @@
     pull the project's structural-model inputs (as recipes/faulted_model.py)
     -> the plan: each fault's displacement is drawn ONLY within its stated
        range (displacement_min .. displacement_max on the feature) or a range
-       the user gives; dip and contact positions only within ranges the user
-       gives (the project stores no dip range). A fault with no range is HELD
+       the user gives; its dip only within its stated dip range (dip_min ..
+       dip_max on the feature, geodb-implicit 0.2.1) or a range the user gives;
+       contact positions only within a tolerance the user gives. A fault with no range is HELD
        FIXED in every realisation and the run says so: no spread is invented.
        With nothing to vary the recipe stops and says so.
     -> N realisations from one seed, on one box and one grid, each checked
@@ -50,6 +51,16 @@ After the user's yes run it again with ``--confirm <token>`` (the seed makes
 the rebuild identical). ``"dry_run": true`` builds and checks with nothing
 sent. Offline from a snapshot: ``--inputs ./snapshot/``.
 
+
+A fault whose modelled surface misses its mapped trace points or logged
+intercepts beyond tolerance (geodb-implicit 0.2.1: the median, the 90th
+percentile and the worst point, each within its own tolerance) stops the
+filing: the dry run lists its worst points, so the person can tell a bad model
+from a bad input (a hand-mapped trace is often well off the drilling). Fix it
+and build again, or file it only with the PERSON's reason for that fault,
+asked in plain words and quoted as they said it, in ``fit_accepted``
+({"F1": "<their words>"}); it is recorded as a decision, "Reason given by the
+person: ...". Never write that reason yourself.
 parameters.json, at least: {"project": 123, "order": [...youngest first, the
 basement last]} (ASK the user: geoDB stores no order). The ranges are the
 user's: ``displacement_ranges`` {fault: [low, high]}, ``dip_ranges`` {fault:
@@ -68,7 +79,7 @@ import re
 import sys
 import time
 
-RECIPE_VERSION = '1.0'
+RECIPE_VERSION = '1.2'
 
 DEFAULTS = {
     'project': None,              # the project id (required)
@@ -87,9 +98,10 @@ DEFAULTS = {
     'realisations': 20,           # N
     'seed': 1,                    # the ensemble's seed (each realisation's own seed is in the draws file)
     'displacement_ranges': None,  # {fault: [low, high]} the user states (else the project's stated range, if any)
-    'dip_ranges': None,           # {fault: [low, high]} degrees, the user's (the project stores none)
+    'dip_ranges': None,           # {fault: [low, high]} degrees, the user's (wins over a range the feature states)
     'contact_tolerance': None,    # along the hole, the user's
     'block_model': True,          # file the per-block probabilities as a block model
+    'fit_accepted': None,         # {fault: reason}: the PERSON's own words for filing a fault whose fit fails (ask them; never the AI's)
     'made_by': None,
     'dry_run': False,
 }
@@ -123,6 +135,50 @@ def environment_check(env):
                        'installed versions differ from the header: '
                        + ', '.join(f'{n} {have} (pinned {want})' for n, (want, have) in sorted(off.items()))
                        + '; run it with `uv run` to get the pinned environment')}
+
+
+def pins_gate(env, options):
+    """Before ANY upload: a run whose installed packages are not the header's
+    pins is filed only with the user's yes (``--accept-warnings
+    run_environment_unpinned``), so the refusal never leaves uploaded files
+    behind (cold drive 2026-12-21: a pip venv's pyarrow 27 was refused at
+    filing after 30 uploads)."""
+    check = environment_check(env)
+    if check['pass'] or 'run_environment_unpinned' in options['accept_warnings']:
+        return
+    raise SystemExit('Nothing uploaded, nothing filed: ' + check['detail'] + '. geoDB files a run made in '
+                     'another environment only with the user\'s yes: run it with `uv run` (the pinned '
+                     'environment), or tell the user and, after their yes, add --accept-warnings '
+                     'run_environment_unpinned.')
+
+
+def fit_gate(module, fit_table, accepted):
+    """The fault-fit gate (geodb-implicit 0.2.1, workspace-22 ruling 2026-12-21): a
+    fault whose modelled surface misses its trace points and intercepts beyond
+    tolerance is filed only with the PERSON's reason for it (``fit_accepted``:
+    asked in plain words, quoted as they said it, NEVER written by the AI on
+    its own), recorded as a decision "Reason given by the person: ...".
+    ``{undecided, worst, decisions}``, or None on a package without the gate
+    (0.2.0: the check is shown, not gated, and the run log says so)."""
+    gate = getattr(module, 'fault_fit_gate', None)
+    if gate is None:
+        say('fault fit gate: not in this geodb-implicit (0.2.1 adds it): the fault check is shown, not gated')
+        return None
+    return gate(fit_table, accepted or {})
+
+
+def fit_refusal(gated):
+    """The dry run's refusal for faults over tolerance with no reason given."""
+    return {'reason_code': 'fault_fit_undecided',
+            'detail': ('modelled faults miss their trace points or intercepts beyond tolerance: '
+                       + '; '.join(f'{f} (worst: ' + ', '.join(
+                           f"{w.get('hole') or ('trace ' + str(w.get('trace')) + ' point ' + str(w.get('point')))}"
+                           + (f" at {w['depth']}" if w.get('hole') else '') + f" {w['distance']}"
+                           for w in gated['worst'].get(f, [])) + ')' for f in gated['undecided'])
+                       + '. Show the user these points: a bad model or a bad input (a mapped trace is often '
+                         'well off the drilling). Fix it and build again, or file only with the person\'s own '
+                         'reason per fault, quoted, in "fit_accepted".'),
+            'faults': gated['undecided'], 'worst': gated['worst']}
 
 
 def arguments(argv):
@@ -173,7 +229,7 @@ def ensemble_decisions(result, n, seed):
 
 
 def main(argv):
-    from geodb_implicit import build, engines, ensemble, filing, inputs
+    from geodb_implicit import build, checks, engines, ensemble, filing, inputs
     from geodb_implicit.build import ModelInputError
     args, options = arguments(argv)
     p = dict(DEFAULTS)
@@ -292,6 +348,10 @@ def main(argv):
     made_by = p['made_by'] or f'geoDB reference ensemble recipe {RECIPE_VERSION} (geodb-implicit)'
     model = copy.copy(result.first_model)          # the first realisation, its decisions the ensemble's
     model.decisions = ensemble_decisions(result, p['realisations'], result.seed)
+    fit_summary = getattr(ensemble, 'fit_summary', None)
+    gated = fit_gate(checks, fit_summary(result)[1] if fit_summary else [], p['fit_accepted'])
+    if gated:
+        model.decisions = model.decisions + gated['decisions']
     fixed = result.spread.fixed()
 
     def disclose(manifest):
@@ -336,6 +396,8 @@ def main(argv):
         'block_model': None if block is None else {'blocks': len(block), 'columns': list(block.columns)},
         'checks': found, 'levels': ensemble.LEVEL_WORDS,
     }
+    if gated and gated['undecided']:
+        summary['fault_fit_undecided'] = fit_refusal(gated)
     with open(os.path.join(folder, 'manifests.json'), 'w', encoding='utf-8') as handle:
         json.dump(manifests(), handle, indent=2, default=str)
     with open(os.path.join(folder, 'run_log.txt'), 'w', encoding='utf-8') as handle:
@@ -363,6 +425,8 @@ def main(argv):
                 shown['refused'].append({'reason_code': 'ambiguous_match',
                                          'detail': f'several live block models are named "{BLOCK_NAME}" (ids '
                                                    f'{block_plan["ambiguous"]}): nothing is guessed'})
+        if gated and gated['undecided']:
+            shown['refused'].append(fit_refusal(gated))
         shown['would_write'].append('a rebuild of an existing object becomes its current version at once, with a '
                                     'change report and the old version kept (revert in geoDB 3D); where the project '
                                     'requires approval it waits as PROPOSED until a person approves it')
@@ -375,6 +439,9 @@ def main(argv):
         raise SystemExit('The ensemble or what filing it would do differs from what was shown (the data, the '
                          'settings or the project\'s objects changed): run it again without --confirm and show '
                          'the user the new result. Nothing was filed.')
+    pins_gate(env, options)
+    if gated and gated['undecided']:
+        raise SystemExit('Nothing uploaded, nothing filed: ' + fit_refusal(gated)['detail'])
     ids = filing.upload_inputs(gx, p['project'], folder, snapshots, run_paths, STATE)
     for extra in extras:
         extra['project_file'] = ids.get(extra['file'])

@@ -13,7 +13,9 @@ P10 / P50 / P90): that is an ensemble, `recipes/ensemble.py` ("Choosing the
 engine", step 3), filed as one object per unit; never a few hand-picked
 scenarios filed as separate objects. Start small: 5 to 10 realisations; tell
 the user how long one took and how long more would take, and ask before
-running more.
+running more. Run a recipe with `uv run` from the first run: its header pins
+the environment, and a run made in another one is filed only with the user's
+yes (`run_environment_unpinned`); the recipe stops before uploading anything.
 
 1. **Pull what it needs,** filtered and with only the columns it uses
    (`fields=`, topic `working-efficiently`): the drill
@@ -60,7 +62,13 @@ running more.
    then divide it back. `affine` and `z_scale` / `zoff` take a grid point OUT
    to `target_epsg` (E = s11 x + s12 y + xoff, N = s21 x + s22 y + yoff,
    metres = z z_scale + zoff); invert them to bring a point in. A project
-   with no grid yet (that read answers `null`) cannot take a mesh.
+   with no grid yet (that read answers `null`) cannot take a mesh. Its
+   `azimuths` say which north the surveys and structures were logged in
+   (local grid, map, true geographic, or unstated); when it carries a
+   `warning` (not stated, and the norths differ on this project), tell the
+   user before modelling from azimuths: a person states it on the
+   coordinate system page. Magnetic azimuths are corrected for declination
+   before import.
 5. **One self-contained `.glb`:** vertex positions written as computed, no
    node transforms, nothing outside the file. Plain geometry only: no
    compression (Draco), no image textures, no instancing; colour it with
@@ -136,9 +144,15 @@ limits.
    folds, unconformities); each tied measurement says whether a person or
    an AI tied it, measurements tied to no feature stay untied, and a fault
    property the project does not state is null with a reason: ask the user,
-   never invent it. geoDB stores no stratigraphic order: ask for it. When
-   only orientations derived from core angles exist, confirm the reference
-   convention with the user before modelling with them. Rather than writing
+   never invent it. geoDB stores no stratigraphic order: ask for it. A
+   dip derived from core angles names its convention: `convention_source`
+   `project` is the one the project states (its logging setup,
+   `LoggingSetup` `core_orientation_convention`); `default` means it states
+   none, so when only derived orientations exist, confirm the convention
+   with the user before modelling with them. When the user names it, offer
+   to store it there (dry run, their yes): the next read recomputes every
+   derived dip; nothing stored changes. Read the recomputed dips from these
+   reads (`derived_from_core`), never re-derive them yourself. Rather than writing
    this anew, use the tested package `geodb-implicit` (with the user's go,
    in an isolated virtual environment: `pip install geodb-implicit`; where
    the package index does not have it yet, `pip install
@@ -154,11 +168,20 @@ limits.
    `recipes/ensemble.py` draws each fault's displacement only within a
    range someone stated: the range on the fault, or one the user gives in
    chat (pass it as `displacement_ranges`, logged as theirs; nothing is
-   written to the fault). A fault with neither is held fixed, and said so;
-   dip and contact positions vary only within ranges the user gives. Never
+   written to the fault). A fault with neither is held fixed, and said so.
+   Its dip varies only within a stated dip range: the feature's `dip_min` /
+   `dip_max` (in `fault_properties`, with a `dip_check` saying whether the
+   measured dip lies inside it: tell the user when it does not) or one the
+   user gives (`dip_ranges`); with neither the measured dip is held fixed,
+   and said so. Contact positions vary only within a tolerance the user
+   gives. Never
    derive a range yourself (not from the drilling, not from the offsets you
    measure, not from another fault's range), never write one onto a fault,
-   and ask the user when a fault has none. It files one
+   and ask the user when a fault has none. A fault whose model misses its
+   trace points or intercepts beyond tolerance stops the filing and names
+   its worst points: show them to the user (a bad model or a bad input) and
+   file it only with the person's own reason for that fault, quoted as they
+   said it (`fit_accepted`), never one you wrote. It files one
    object per unit with P90 / P50 / P10 members plus a block model of
    `prob_<unit>` and `entropy`.
 4. **Grade variograms and kriging:** gstlearn; file the variogram as a
