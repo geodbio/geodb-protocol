@@ -48,7 +48,7 @@ geoDB has a connector for AI assistants: the remote MCP server at **https://api.
 
 Assistants rename their menus often: if a name above differs, follow the assistant's own current help for "custom connector" or "remote MCP server".
 
-Once connected, ask your assistant "What can you see in geoDB?". It reads geoDB's own instructions first, then works through the projects you can access. For heavy work in its own code sandbox it asks the connector for a `session_key` (one hour), installs the client with `pip install "geodb-client>=0.3.4,<0.4"` and runs the two-line self-test the key comes with. Every write is a dry run first, is sent only after your yes, and can be undone.
+Once connected, ask your assistant "What can you see in geoDB?". It reads geoDB's own instructions first, then works through the projects you can access. For heavy work in its own code sandbox it asks the connector for a `session_key` (one hour), installs the client with `pip install "geodb-client>=0.3.15,<0.4"` and runs the two-line self-test the key comes with. Every write is a dry run first, is sent only after your yes, and most can be undone.
 
 Software and vendors without an assistant read geoDB with a key a project owner issues (Project settings → API access grants) — see AGENTS.md in the geodb-protocol repository.
 
@@ -618,7 +618,7 @@ record by record: each field's old and new value, and the values it added to
 or changed on a record, with the certificate that produced each beside the
 record's own. After a write, read it and check every `updated` record: values
 from another certificate on a record mean the write merged onto an existing
-sample, so show the user.
+sample, so show the user. **A few changes cannot be undone:** starting a terrain download, changing a claim stake's status (send the opposite change instead), unpublishing a data room (the person publishes it again), revoking a vendor's key (the person creates a new one), and an undo itself. Tell the user so before you send one, when you show the dry run.
 
 **Every write names its project and its set.** Send `project` on the
 request (or each record) and, for intervals and samples, the `set` — never
@@ -714,7 +714,9 @@ VectorLayer/` lists the kinds); each record is one feature, its `geometry` in
 its own `epsg`. One write lands one NEW layer, as a draft unless `"activate":
 true`: ask the user "draft or live?" BEFORE the write. A written layer is never
 changed by writing it again: that adds a copy ("Name (2)"), and the answer's
-`layer.warning` says so. A draft goes live when the user promotes it on the
+`layer.warning` says so. To restyle or rename a landed layer send intent `update`,
+one record per layer: `{"id": …, "style": {…}}` (`layer_update` in its `describe/`
+gives the keys and the style's shape; start from the layer's own `style`). A draft goes live when the user promotes it on the
 web in Display settings → Map data. The answer's `layer` gives its id and where
 you and the user can read the draft. Undo removes the layer with its features.
 Traced it from a field sketch or a georeferenced image (a `project-files/` row with

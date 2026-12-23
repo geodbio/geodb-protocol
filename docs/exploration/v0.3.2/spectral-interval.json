@@ -75,7 +75,7 @@
         "string",
         "null"
       ],
-      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values remain in `length_units`."
+      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values are in metres."
     },
     "length_units": {
       "type": [
@@ -83,7 +83,7 @@
         "null"
       ],
       "maxLength": 10,
-      "description": "Units the record's DEPTH and LENGTH values are stored in: `M` (metres) or `FT` (feet). Stored units, not a display preference — read every depth against this."
+      "description": "A label on the record: `M` or `FT`. It is never the unit of the numbers: every depth, length and elevation is stored and read in METRES whatever the label says."
     },
     "xyz_from": {
       "type": [

@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #     "geodb-implicit==0.2.1",
-#     "geodb-client==0.3.14",
+#     "geodb-client==0.3.15",
 #     "LoopStructural==1.12.0",
 #     "numpy==2.5.5",
 #     "pandas==3.1.2",

@@ -50,6 +50,8 @@ hole length (assays and QAQC for samples that already exist are accepted).
 exported and its claims maintained, but no geology data is added, edited or
 deleted (imports, logging, field sync and connected-AI writes are refused), and no
 claim is plotted or a plotted claim changed.
+**Who each plan is for:** holes over 100 ft belong on Drilling; Field is for
+surface work and shallow holes; Holding is for a project where work has stopped. Never suggest moving a project down while work on it continues.
 **Frozen**: a hold geoDB applies; sealed, nobody can open, read or export it
 until it is lifted. A company on a single-price plan (not per-project) is
 offered only **Drilling** and **Frozen**: never offer it Field or Holding. A
@@ -92,7 +94,9 @@ the project's web address; say both when you report it.
 
 **Fetching a project's terrain** (its elevation model, with the satellite and
 topographic imagery draped on it) is the Project intent `fetch_terrain`, naming
-the project's `id`. The dry run states the area (WGS84), the source and how it
+the project's `id`. The first import of drilled holes with a position starts one by itself
+when the person loading them holds the right below; it counts as one of the day's
+fetches, so read the 3D link before asking for another. The dry run states the area (WGS84), the source and how it
 was chosen, and an estimated size; after the user's yes, the write queues the
 same download the Terrain & Elevation page starts and answers `status_read`,
 the elevation record to read until it is COMPLETED (usually minutes). It needs

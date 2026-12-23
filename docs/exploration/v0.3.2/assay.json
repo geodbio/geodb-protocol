@@ -426,6 +426,13 @@
         }
       }
     },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Which pages of which document this record was taken from: the rows of `source-references/`. Sent on this one-record read only, never on a list row."
+    },
     "laboratory": {
       "type": [
         "object",

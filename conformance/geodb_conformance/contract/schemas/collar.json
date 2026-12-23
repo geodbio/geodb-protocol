@@ -133,7 +133,7 @@
         "string",
         "null"
       ],
-      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values remain in `length_units`."
+      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values are in metres."
     },
     "latitude": {
       "type": [
@@ -183,7 +183,7 @@
         "string",
         "null"
       ],
-      "description": "Units the collar's depths (`total_depth`) and `elevation` are stored in, sent as a LABEL: `Meters` or `Feet`. ⚠️ Collars send the label; every other record sends the code (`M` / `FT`) — compare accordingly."
+      "description": "A label on the collar, never the unit of the numbers: `total_depth` and `elevation` are stored and read in METRES whatever it says. Sent as `Meters` or `Feet`. ⚠️ Collars send the name; every other record sends the code (`M` / `FT`) — compare accordingly."
     },
     "xy_units": {
       "type": [
@@ -467,6 +467,20 @@
         "null"
       ],
       "description": "The full name of the person who last edited this row; \"a project member\" when no name is on file; \"geoDB staff\" for a geoDB staff account; null when no one is on file. Sent only to a person's own connection: null on an organisation key. Never an email. Not sent on `compact=1` rows."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Which pages of which document this record was taken from: the rows of `source-references/`. Sent on this one-record read only, never on a list row."
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Other names this record is known by: the rows of `record-aliases/`. Sent on this one-record read only, never on a list row."
     },
     "data_warnings": {
       "type": "array",

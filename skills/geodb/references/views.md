@@ -114,10 +114,12 @@ be removed (to the Trash) and brought back.
 
 ### When the scene is still building
 
-When a person opens a project's 3D view in their own browser, drill holes with
-surveys are traced and, for a person who holds the Manage Elevation right on the
-project, terrain is fetched and built when the project has none. Reading a link
-never starts either; an AI connection starts a terrain fetch only with the
+Terrain starts by itself once per project: when its first drilled (not planned)
+holes with a position are imported, by a person who holds the Manage Elevation
+right on the project. Later loads never start it again. After that, a person with
+that right opening the 3D view in their own browser fetches terrain when the
+project has none, and drill holes with surveys are traced then too. Reading a link
+never starts either; an AI connection starts any other terrain fetch only with the
 Project write `fetch_terrain` (dry run first, guide topic projects). The answer
 says what is still building ("traces are building for 15 holes", "terrain is
 still building"). Pass that on to the user: the view opens anyway and fills in
@@ -130,7 +132,8 @@ Elevation right opens the 3D view, or starts the download on the web under
 Terrain & Elevation, Source tab) or `terrain_no_project_area` (no coverage area
 and no drilled collar with a position, so there is nothing to fetch for: collars
 need coordinates and a coordinate system first). Tell the user which, and where
-to start it; do not promise terrain will appear on its own.
+to start it. After a project's first collars load, read the link before you say
+terrain is on its way: say so only when the answer says terrain is building.
 
 ### Building a link
 
@@ -138,13 +141,41 @@ to start it; do not promise terrain will appear on its own.
 `targets` (`holes:12,13;certificate:5;submittal:7;logging_set:lithology:9`, or a
 JSON list of target objects, grid filters included), `focus`
 (highlight · isolate · hide), `angle`, `color`, `layers`, `hide`, `title`,
-`terrain_opacity` (0 to 1: under 1 shows a shell or surface beneath the
-terrain), and `sets` (the set each kind DRAWS, nothing framed: `lithset:9;altset:4`,
+`terrain_opacity` (0 to 1: under 1 shows the holes, a shell or a surface
+beneath the terrain), and `sets` (the set each kind DRAWS, nothing framed: `lithset:9;altset:4`,
 `sampleset:12`, `logging_set:custom_interval:3`; read each one's answer in
 `sets`), and `tracks` (downhole tracks as JSON, above). Hand the
-user `url`; `opens_on` says in one sentence what it shows. Read `unresolved` (what was left out, and why) and `notices` (what is
-still building) and tell the user both. A project whose company does not have the
+user `url`; `opens_on` says in one sentence what it shows. Read `unresolved` (what was left out, and why) and `notices` (what the
+picture lacks or is still building) and tell the user both. A project whose company does not have the
 3D views yet answers `view_surface_unavailable`: say so, in words.
+
+### Before you hand over a 3D link: is the picture right?
+
+Every 3D view link carries a check of the picture, and so does the answer to
+saving a view. `setup.state` is `ready`, `building`, `not_fully_checked` (a part
+nobody could look at: say which, never that it is fine) or `incomplete`. `notices`
+says each thing that is wrong, missing or on its way in one sentence, worst
+first; `notice_details` gives the same thing its `reason_code`, its `count`, a
+`remedy`, and `fix`, who closes it:
+
+- `you_after_a_yes`: a write, if this connection can write. Offer it, dry run it,
+  send it after the user's yes. On a read-only connection, tell the user where to
+  do it (the `remedy` says).
+- `ask_the_person`: only the user or their records know it. Ask for exactly
+  that, naming the holes, and write it when they answer. Never fill the gap
+  with a guess: not an elevation, not a coordinate system, not a dip's sign.
+- `opening_the_3d_view`: it starts by itself when a person opens the view.
+- `wait`: on its way; give the honest wait the notice gives.
+- `geodb_support`: geoDB's to fix; tell the user so.
+
+The ground is solid unless the link names `targets`: to show the drilling of a whole
+project, add `terrain_opacity=0.4`, or only the collars show.
+
+For a project new to 3D: read the link, close what you can, read it again, then
+hand the url over and say in plain words what is still missing and what you need
+from the user. An `incomplete` picture may still be opened; never call it
+finished. A hole with no location, or with neither surveys nor an azimuth and
+dip, is the usual gap: guide topic drilling says what a hole needs to draw.
 
 ### Saving a view
 

@@ -33,6 +33,25 @@ different thing from an import file that happens to be called a cutsheet.
 Meters drilled = end depth − start depth per DSR; depths may be empty. A
 negative meters value is a data-entry flag worth surfacing, not clipping.
 
+### What a drill hole needs to draw correctly in 3D
+
+Check a file for these before you load it, and ask for what it lacks then: the
+gap is a question now and a broken picture later.
+- **Where:** easting and northing (or longitude and latitude) AND the coordinate
+  system they are in. A file that does not state it is asked about, never guessed.
+- **How high:** the collar elevation, with its unit. A hole with none stands on
+  the project's terrain, flagged as such; an elevation of 0 is drawn at sea level,
+  so never load a missing elevation as 0.
+- **How deep:** the total depth. A hole with none draws only its collar.
+- **Which way:** downhole surveys, or the collar's azimuth and dip for a straight
+  hole. With neither, only the collar draws.
+- **The dip's sign:** geoDB draws a negative dip down. A file whose dips are all
+  positive usually means "down" and has to be loaded with the sign reversed: ask,
+  because underground holes are really drilled up.
+- **The azimuth's north:** grid, true or magnetic. They can differ by many degrees.
+- **The depth unit:** state feet or metres. Feet loaded as metres draw a hole 3.28
+  times too long.
+
 Merged grade reads return `depth_from` / `depth_to` / the hole name / one column
 per element. Below-detection values in a MERGED read are **ALREADY substituted**
 per the project's Assay Merge Settings (half the detection limit by default) —

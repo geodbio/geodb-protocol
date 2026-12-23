@@ -53,7 +53,7 @@
         "string",
         "null"
       ],
-      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values remain in `length_units`."
+      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values are in metres."
     },
     "xyz_at": {
       "type": [

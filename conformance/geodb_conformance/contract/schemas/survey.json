@@ -36,7 +36,7 @@
         "string",
         "null"
       ],
-      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values remain in `length_units`."
+      "description": "Units the *_display strings on this record are formatted in, from the project's display preference. Presentation only: the stored values are in metres."
     },
     "azimuth": {
       "type": "number",
@@ -117,6 +117,13 @@
         "null"
       ],
       "description": "The full name of the person who last edited this row; \"a project member\" when no name is on file; \"geoDB staff\" for a geoDB staff account; null when no one is on file. Sent only to a person's own connection: null on an organisation key. Never an email. Not sent on `compact=1` rows."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Which pages of which document this record was taken from: the rows of `source-references/`. Sent on this one-record read only, never on a list row."
     },
     "data_warnings": {
       "type": "array",

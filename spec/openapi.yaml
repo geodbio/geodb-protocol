@@ -1877,9 +1877,11 @@ paths:
         per returned attribute as stored for the 3D (numbers as 32-bit floats, categories
         as text; null = missing); the file''s `geodb` metadata says the same. Past
         5,000,000 matching blocks `cells` holds `withheld` (`block_model_cells_too_many`)
-        and the figures still cover every match. A read that would walk more than
-        2 GB of stored values is refused (`block_model_read_too_large`: name fewer
-        attributes). A model whose file is in the Trash, removed, moved or changed
+        and the figures still cover every match; it may also hold `withheld` (`permission_denied`)
+        when the person, or the person the key acts for, lacks the Export Data permission
+        on the project (a project manager can give it). A read that would walk more
+        than 2 GB of stored values is refused (`block_model_read_too_large`: name
+        fewer attributes). A model whose file is in the Trash, removed, moved or changed
         is refused (`block_model_not_drawn`).'
       summary: A block model's cells, filtered (figures inline, the cells as Parquet)
       parameters:
@@ -4738,6 +4740,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DetectionLimits'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/document-relations/:
+    get:
+      operationId: document_relations_retrieve
+      description: 'The project''s stated relations between documents: `id`, `from_document`,
+        `kind`, `to_document` (ids, each with its `*_name`), `note`, `created_via`,
+        `created_at`. Kinds: `duplicate_of`, `rescan_of` (`from_document` is a newer
+        scan of the same paper), `annotated_copy_of`, `same_certificate_as`, `contains_pages_of`.
+        A relation is a statement; it merges and hides nothing. Write them with the
+        records endpoint, `model: DocumentRelation`.'
+      summary: A project's document relations
+      parameters:
+      - in: query
+        name: document
+        schema:
+          type: integer
+        description: Only relations from or to this document (id).
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: Only this kind of relation.
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 100, at most 1000).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Rows to skip.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentRelations'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -11194,7 +11288,7 @@ paths:
       description: |-
         Exports one table of ONE project as GeoParquet / Parquet / CSV.
 
-        The one POST on the read surface: it starts a READ (a read-only key may call it; nothing in the project is written). It takes the table's LIST parameters, in the query or the JSON body: `project` (needed when the credential reads several — else `project_required` with the choices), `company`, `scope=company` only when that company has one project, and `set` (id, name or `all`) for an interval or sample table (left out: the project's export set, else its default set — the set the file holds is always named in `set_used`). A parameter the export cannot honour is refused with a remedy, never answered with an empty file.
+        The one POST on the read surface: it starts a READ (a read-only key may call it; nothing in the project is written). A person, and a key that acts for a person, may be asked for the Export Data permission on that project (403 `permission_denied`, `offending.capability` `geo_export_data`; a project manager can give it). It takes the table's LIST parameters, in the query or the JSON body: `project` (needed when the credential reads several — else `project_required` with the choices), `company`, `scope=company` only when that company has one project, and `set` (id, name or `all`) for an interval or sample table (left out: the project's export set, else its default set — the set the file holds is always named in `set_used`). A parameter the export cannot honour is refused with a remedy, never answered with an empty file.
 
         The export is not a raw table dump: it inherits the project's assay-merge settings, its output CRS (`odbc_output_crs` — coordinates are NOT forced to WGS84), its `cf_*` custom fields and its depth units — the same engine that produces the project's own CSV/XLSX exports and its ODBC feed. Columns keep their raw field names (the project's column display settings shape the web app, not this file).
 
@@ -17726,10 +17820,11 @@ paths:
         names it when it is not the project''s export set; split across sets, `unresolved`
         says so); `sets` draws a set without framing it. Hand the user `url` (`opens_on`
         says what it shows: the link carries only what differs from the project''s
-        default view, looking north-east 30° down); pass on `notices` (traces or terrain
-        still building; `notice_details` gives a notice that has a cause its `reason_code`
-        and `remedy`, e.g. no elevation model yet). Writes nothing and starts no terrain
-        fetch; the link grants nothing.'
+        default view, looking north-east 30° down); pass on `notices`: what the 3D
+        picture lacks (holes with no location or going up, no terrain or imagery)
+        or is still building. `setup.state` is `ready`, `building`, `not_fully_checked`
+        or `incomplete`; `notice_details` gives each notice its `remedy` and who closes
+        it (`fix`). Writes nothing and starts no terrain fetch; the link grants nothing.'
       summary: 'A link to a view of the project: surface=3d (default) or surface=map'
       parameters:
       - in: query
@@ -19309,6 +19404,108 @@ paths:
               schema:
                 type: integer
       summary: Get one of the QC sample types
+      x-geodb-extension: true
+  /api/v2/record-aliases/:
+    get:
+      operationId: record_aliases_retrieve
+      description: 'Without `resolve`: the project''s aliases, by name: `id`, `name`,
+        `record` (`{model, id}`, a DrillCollar or PointSample) and `record_name`,
+        `source_reference` (where the name was seen), `note`, `created_via`, `created_at`.
+        With `resolve` (repeatable, or comma-separated): what each name is, `{name,
+        status, record, matches}`: `status` is `record` (a live hole or sample has
+        that name), `alias` (it is another name of `record`), `ambiguous` (see `matches`)
+        or `unknown`. An import matches on a record''s own name only, never on an
+        alias: resolve first, then send the record''s name. Write them with the records
+        endpoint, `model: RecordAlias`.'
+      summary: A project's aliases, and what a name is
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 100, at most 1000).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Rows to skip.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: record_id
+        schema:
+          type: integer
+        description: Only aliases of this record (with `record_model`).
+      - in: query
+        name: record_model
+        schema:
+          type: string
+        description: Only aliases of DrillCollar or PointSample.
+      - in: query
+        name: resolve
+        schema:
+          type: array
+          items:
+            type: string
+        description: A name to resolve.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordAliases'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
       x-geodb-extension: true
   /api/v2/record-counts/:
     get:
@@ -21220,6 +21417,123 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShiftReport'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
+  /api/v2/source-references/:
+    get:
+      operationId: source_references_retrieve
+      description: 'The project''s source references, oldest first: `id`, `record`
+        (`{model, id}`), `document` (id) and `document_name`, `page_from` / `page_to`
+        (counted from 1 in the file), `kind` (lab_certificate, handwritten_log, typed_report,
+        digital_compilation, field_capture, other), `value_as_printed` (exactly as
+        the page prints it), `note`, `checked` (a person compared the record with
+        the page) with `checked_at` and `checked_by_role`, `created_via`, `created_at`
+        and `url` (opens the page on the web). With `check_pages=true` each row also
+        says `page_changed`: the page''s stored text changed after the reference was
+        made or checked (at most 50 rows a page then). One record''s own read carries
+        the same rows as `sources`. Write them with the records endpoint, `model:
+        SourceReference`.'
+      summary: Where a project's records came from
+      parameters:
+      - in: query
+        name: check_pages
+        schema:
+          type: boolean
+        description: Add `page_changed` to each row.
+      - in: query
+        name: checked
+        schema:
+          type: boolean
+        description: Only checked, or only unchecked, references.
+      - in: query
+        name: document
+        schema:
+          type: integer
+        description: Only references to this document (id).
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: Only this kind of source.
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Rows per page (default 100, at most 1000).
+      - in: query
+        name: offset
+        schema:
+          type: integer
+        description: Rows to skip.
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        description: The project to read. Defaults to the project this credential
+          is pinned to; any other must be one it can read — an id naming no readable
+          project is refused with `invalid_parameter`, as on the lists.
+      - in: query
+        name: record_id
+        schema:
+          type: integer
+        description: Only references on this record (with `record_model`).
+      - in: query
+        name: record_model
+        schema:
+          type: string
+        description: Only references on this record type.
+      tags:
+      - Discovery
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceReferences'
           description: ''
         '400':
           description: The request could not be understood (see `reason_code`).
@@ -25500,6 +25814,73 @@ paths:
                 type: integer
       summary: Get one of the water monitoring sites
       x-geodb-extension: true
+  /api/v2/welcome/:
+    get:
+      operationId: welcome_retrieve
+      description: 'For the person this key acts for: `stage` (`new` = no data yet,
+        `loading` = data but no assays, `working`), `have` (their newest projects
+        that hold data, each with its counts in plain words; `more_projects_with_data`
+        counts the rest), `suggested` (at most 3 next steps, best first: `action`,
+        the `project` it is about, a `count` when it has one, `finding` = it says
+        something about their data, `do`), `can_do` (what geoDB does, each with its
+        guide topics), `safety` (what is true about their data while an AI works on
+        it), `progress` (connected, data loaded, first look), `app` (the connected
+        app) and `how_to_greet`.'
+      summary: What the person has in geoDB, what it can do for them, the next step
+      tags:
+      - Grant
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Welcome'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      x-geodb-extension: true
   /api/v2/whats-new/:
     get:
       operationId: whats_new_retrieve
@@ -26345,6 +26726,14 @@ components:
               certificate_id:
                 type: integer
                 nullable: true
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
         laboratory:
           type: object
           nullable: true
@@ -27577,9 +27966,9 @@ components:
             whether it was surveyed, taken from a DEM, or entered by hand.
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         gps_accuracy_meters:
           type: number
           format: double
@@ -28897,6 +29286,14 @@ components:
           nullable: true
           description: 'SHA-256 of the stored file (hex): two documents with the same
             value hold the same bytes. Null for a file not yet fingerprinted.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
       required:
       - category
       - file_name
@@ -28926,6 +29323,28 @@ components:
       - RP
       - TR
       type: string
+    DocumentRelations:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        next_offset:
+          type: integer
+          nullable: true
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - next_offset
+      - project
+      - results
+      additionalProperties: false
     DocumentUploadRequest:
       type: object
       properties:
@@ -29045,7 +29464,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_from:
           type: array
@@ -29120,9 +29539,9 @@ components:
           maxLength: 50
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         date_created:
           type: string
           format: date
@@ -29181,6 +29600,14 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
         data_warnings:
           type: array
           readOnly: true
@@ -29385,7 +29812,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         latitude:
           type: number
@@ -29433,9 +29860,10 @@ components:
         length_units:
           type: string
           nullable: true
-          description: 'Units the collar''s depths (`total_depth`) and `elevation`
-            are stored in, sent as a LABEL: `Meters` or `Feet`. ⚠️ Collars send the
-            label; every other record sends the code (`M` / `FT`) — compare accordingly.'
+          description: 'A label on the collar, never the unit of the numbers: `total_depth`
+            and `elevation` are stored and read in METRES whatever it says. Sent as
+            `Meters` or `Feet`. ⚠️ Collars send the name; every other record sends
+            the code (`M` / `FT`) — compare accordingly.'
           readOnly: true
         xy_units:
           type: string
@@ -29648,6 +30076,21 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
+        aliases:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Other names this record is known by: the rows of `record-aliases/`.
+            Sent on this one-record read only, never on a list row.'
         data_warnings:
           type: array
           readOnly: true
@@ -29751,7 +30194,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_from:
           type: array
@@ -29823,9 +30266,9 @@ components:
           maxLength: 50
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         sample:
           type: string
           readOnly: true
@@ -29897,6 +30340,14 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
         data_warnings:
           type: array
           readOnly: true
@@ -30107,7 +30558,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_from:
           type: array
@@ -30181,9 +30632,9 @@ components:
           maxLength: 50
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         date_created:
           type: string
           format: date
@@ -30242,6 +30693,14 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
         data_warnings:
           type: array
           readOnly: true
@@ -30356,7 +30815,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_from:
           type: array
@@ -30435,9 +30894,9 @@ components:
           maxLength: 50
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         date_created:
           type: string
           format: date
@@ -30790,7 +31249,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         box_no:
           type: integer
@@ -30817,9 +31276,9 @@ components:
           nullable: true
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         date_created:
           type: string
           format: date
@@ -30895,7 +31354,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_from:
           type: array
@@ -31401,7 +31860,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_from:
           type: array
@@ -31481,9 +31940,9 @@ components:
           maxLength: 50
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         lab_status:
           nullable: true
           description: |-
@@ -32009,15 +32468,15 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         length_units:
           type: string
           nullable: true
           maxLength: 10
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         xyz_from:
           type: array
           nullable: true
@@ -32346,7 +32805,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_at:
           type: array
@@ -32527,9 +32986,9 @@ components:
           maxLength: 50
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         date_created:
           type: string
           format: date
@@ -32636,7 +33095,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         azimuth:
           type: number
@@ -32664,9 +33123,9 @@ components:
           nullable: true
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         date_created:
           type: string
           format: date
@@ -32713,6 +33172,14 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
         data_warnings:
           type: array
           readOnly: true
@@ -32935,7 +33402,7 @@ components:
           readOnly: true
           description: 'Units the *_display strings on this record are formatted in,
             from the project''s display preference. Presentation only: the stored
-            values remain in `length_units`.'
+            values are in metres.'
           nullable: true
         xyz_from:
           type: array
@@ -33528,6 +33995,12 @@ components:
           type: boolean
           description: '`assay_results`: also ship the values of assays whose sample
             is in the Trash (left out by default; `sample_status` flags them).'
+        include_sources:
+          type: boolean
+          description: 'Add a `sources` text column: the document, pages and kind
+            each record was taken from, and whether that was checked (`drill_collars`,
+            `drill_surveys`, `drill_lithology`, `drill_alteration`, `drill_custom_intervals`,
+            `point_samples`). Left out by default.'
         source_type:
           type: string
           minLength: 1
@@ -33904,9 +34377,9 @@ components:
             whether it was surveyed, taken from a DEM, or entered by hand.
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         xy_units:
           type: string
           nullable: true
@@ -41650,9 +42123,9 @@ components:
             was taken
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         geometry:
           type: string
           readOnly: true
@@ -42140,9 +42613,9 @@ components:
             whether it was surveyed, taken from a DEM, or entered by hand.
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         xy_units:
           type: string
           nullable: true
@@ -42353,6 +42826,21 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
+        aliases:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Other names this record is known by: the rows of `record-aliases/`.
+            Sent on this one-record read only, never on a list row.'
         data_warnings:
           type: array
           readOnly: true
@@ -42980,8 +43468,10 @@ components:
           items:
             type: object
             additionalProperties: {}
-          description: 'Present only when a notice has a cause to name: `{notice,
-            reason_code, remedy}` (`terrain_not_fetched`, `terrain_no_project_area`).'
+          description: 'Present only when there is a notice: each one as `{notice,
+            reason_code, state, remedy, fix, count?}`. `state`: wrong, missing, building,
+            unchecked or note. `fix`: you_after_a_yes, ask_the_person, opening_the_3d_view,
+            wait or geodb_support.'
         setup:
           type: object
           additionalProperties: {}
@@ -43701,6 +44191,28 @@ components:
       description: |-
         * `warn` - Warn (show the reminder)
         * `block` - Hard stop (no new samples on the hole until the due QC is entered)
+    RecordAliases:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        next_offset:
+          type: integer
+          nullable: true
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - next_offset
+      - project
+      - results
+      additionalProperties: false
     RecordCounts:
       type: object
       properties:
@@ -44705,6 +45217,14 @@ components:
           items:
             type: object
             additionalProperties: {}
+        also_aliases:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: 'Only when there is one: live names that are also recorded
+            as another name (an alias) of a different record; `alias_of` is the record
+            it may really be.'
       required:
       - count
       - project
@@ -45082,6 +45602,28 @@ components:
         * `petra_geochem` - Petra geochem
         * `petra_chat` - Petra chat
         * `external` - Written through a key
+    SourceReferences:
+      type: object
+      properties:
+        project:
+          type: object
+          additionalProperties: {}
+        count:
+          type: integer
+        next_offset:
+          type: integer
+          nullable: true
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - next_offset
+      - project
+      - results
+      additionalProperties: false
     SpectralGeounitRead:
       type: object
       properties:
@@ -45198,6 +45740,16 @@ components:
       - name
       - project
       additionalProperties: false
+    StageEnum:
+      enum:
+      - new
+      - loading
+      - working
+      type: string
+      description: |-
+        * `new` - new
+        * `loading` - loading
+        * `working` - working
     StakeTypeEnum:
       enum:
       - WP
@@ -45809,9 +46361,9 @@ components:
             whether it was surveyed, taken from a DEM, or entered by hand.
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         xy_units:
           type: string
           nullable: true
@@ -47787,9 +48339,9 @@ components:
           description: Coordinate system EPSG code
         length_units:
           $ref: '#/components/schemas/LengthUnitsEnum'
-          description: 'Units the record''s DEPTH and LENGTH values are stored in:
-            `M` (metres) or `FT` (feet). Stored units, not a display preference —
-            read every depth against this.'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
         elevation_source:
           oneOf:
           - $ref: '#/components/schemas/WaterSiteReadElevationSourceEnum'
@@ -48081,6 +48633,61 @@ components:
         * `g` - grams
         * `lb` - pounds
         * `oz` - ounces
+    Welcome:
+      type: object
+      properties:
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        have:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        projects_total:
+          type: integer
+        projects_empty:
+          type: integer
+        more_projects_with_data:
+          type: integer
+        can_load:
+          type: boolean
+        suggested:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        progress:
+          type: object
+          additionalProperties:
+            type: boolean
+        can_do:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        safety:
+          type: array
+          items:
+            type: string
+        app:
+          type: object
+          additionalProperties: {}
+        how_to_greet:
+          type: string
+      required:
+      - app
+      - can_do
+      - can_load
+      - have
+      - how_to_greet
+      - more_projects_with_data
+      - progress
+      - projects_empty
+      - projects_total
+      - safety
+      - stage
+      - suggested
+      additionalProperties: false
     WhatsNew:
       type: object
       properties:
