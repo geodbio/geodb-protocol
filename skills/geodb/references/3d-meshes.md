@@ -80,6 +80,22 @@ yes (`run_environment_unpinned`); the recipe stops before uploading anything.
    of samples at or above the cutoff that fall inside it, and below it that
    fall outside); under 100 MB and 2,000,000 triangles; its volume, with no
    tonnage or grade claim.
+   **On nuggety grades read the two shares apart.** The reference recipe's
+   `honours_data` counts composites and passes when 90% of those at or above
+   the cutoff are inside and 90% of those below it are outside. When the
+   outside share is high and the inside share is not, look at the composites
+   the shell misses before you change anything: single high values with low
+   neighbours along the hole and in the holes around them are not continuity,
+   and a shell that follows grade should leave them out. Report the check as
+   it came out, never as a pass, with three numbers: the share of composites
+   at or above the cutoff inside, the share of the METAL inside (grade times
+   length, over all composites), and how many of the missed ones stand alone.
+   A shell that misses a third of those composites but holds most of the
+   metal usually follows the zone; one that misses runs of adjacent
+   composites does not, so check the orientation, the ranges and the domain.
+   Never lower the cutoff, shorten the range or cut the smoothing only to
+   raise the share: that draws a bubble round each isolated composite. The
+   user decides whether it is fit for their use.
 
 ### Installing and solving at scale
 

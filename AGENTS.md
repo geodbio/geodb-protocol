@@ -22,7 +22,7 @@ geoDB has a connector for AI assistants: the remote MCP server at **https://api.
 **Connector URL:** https://api.geodb.io/mcp
 
 **Claude (claude.ai, Claude Desktop, Cowork, the mobile apps)**
-1. Free, Pro or Max: open Customize → Connectors, choose "+ Add" → "Add custom connector", name it geoDB, paste https://api.geodb.io/mcp, then continue and Add.
+1. Free, Pro or Max: open Customize → Connectors, choose "+ Add" → "Add custom connector", paste https://api.geodb.io/mcp and select Continue, check the name (geoDB), then Add.
 2. Team or Enterprise: an owner adds it once under Organization settings → Connectors → Add → Custom → Web (same URL); each member then finds it under Customize → Connectors and clicks Connect.
 3. Sign in to geoDB when asked and allow the connection.
 4. So Claude's own code can reach geoDB (big tables, photos, files): on a Free, Pro or Max plan, open Settings → Capabilities and turn on "Allow network egress" (under "Code execution and file creation"). On a Team or Enterprise plan only an owner can change it: Organization settings → Capabilities → "Allow network egress to package managers and specific domains", then add api.geodb.io and geodbstorage.blob.core.windows.net (or choose "All domains"); Team plans start at package managers only and Enterprise with it off.
@@ -33,10 +33,10 @@ geoDB has a connector for AI assistants: the remote MCP server at **https://api.
 2. Then `/mcp` inside Claude Code (or `claude mcp login geodb`) and sign in to geoDB in the browser.
 
 **ChatGPT**
-1. Go to chatgpt.com/plugins, select the plus button, then "Add custom MCP server"; give it a name (geoDB) and a description.
+1. Go to chatgpt.com/plugins, select the plus button, then "Add custom MCP server"; give it a name (geoDB).
 2. Under Connection, enter https://api.geodb.io/mcp; configure authentication (geoDB signs you in with OAuth), review the risk warning and select "I understand and want to continue", then "Create as a plugin".
-3. Sign in to geoDB, allow the connection, then pick it in a chat (type @).
-   Your account's or workspace's policies decide whether custom MCP servers are allowed; OpenAI's docs do not list plans for it, so if the option is missing, check with your workspace admin or OpenAI's help. ChatGPT's data-analysis Python environment cannot make web requests or call APIs, so it cannot use a `session_key` or the Python client: ChatGPT works through the connector's own reads and writes. For a whole table, the connector's `export_link` gives you a download link: download the file and upload it to the chat.
+3. Install the plugin, sign in to geoDB and allow the connection, then pick it in a new chat (type @).
+   OpenAI's help lists custom MCP servers for ChatGPT Business, Enterprise and Edu, on the web, not the phone app. On Business an admin or owner adds it; on Enterprise and Edu, so can a member they allow. If you do not see the option, your plan or workspace does not offer it. ChatGPT's data-analysis Python environment cannot make web requests or call APIs, so it cannot use a `session_key` or the Python client: ChatGPT works through the connector's own reads and writes. For a whole table, the connector's `export_link` gives you a download link: download the file and upload it to the chat.
 
 **Grok**
 1. Go to grok.com/connectors, click New Connector, select Custom, enter https://api.geodb.io/mcp and sign in to geoDB.
@@ -44,7 +44,8 @@ geoDB has a connector for AI assistants: the remote MCP server at **https://api.
 
 **Any other MCP client**
 1. Add a remote MCP server at https://api.geodb.io/mcp with the Streamable HTTP transport.
-2. It authenticates with OAuth 2.1 (dynamic client registration or a client ID metadata document); the protected-resource metadata is at /.well-known/oauth-protected-resource/mcp on the same host.
+2. Sign in to geoDB when asked and allow the connection.
+3. It authenticates with OAuth 2.1 (dynamic client registration or a client ID metadata document); the protected-resource metadata is at /.well-known/oauth-protected-resource/mcp on the same host.
 
 Assistants rename their menus often: if a name above differs, follow the assistant's own current help for "custom connector" or "remote MCP server".
 
@@ -590,8 +591,8 @@ records each row names (by `id` as a read returns it, or the identifying
 fields). `retract` moves records to the Trash with everything that belongs
 to them (a hole takes its samples and intervals, and an empty pad its import
 made; a lab, method, standard or catalog entry — a pad, a custom interval type
-and its vocabulary, a lithology or other list entry — only while no live row
-uses it, else `record_in_use`; a photo, a document or an EMPTY set by its
+and its vocabulary, a lithology or other list entry — only while no row uses
+it, for a list entry the Trash counts too, else `record_in_use`; a photo, a document or an EMPTY set by its
 `id`); a dry run lists exactly
 what goes (`cascade`), and the real request needs `"confirm": "retract"`,
 else `confirm_required`. `restore` (`{"intent": "restore", "write_id": …}`)

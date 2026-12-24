@@ -71,6 +71,10 @@ A misplaced click moves every claim with it, so an answer far from your proposal
 (more than about 30 m) is asked again: the map shows both points and the user
 picks the right one. Whatever they answer then stands.
 
+A block hung from two reference points has two confirmations, one for each. Each
+point has its own link and its own answer, and confirming one leaves the other as
+it was.
+
 ### Citations are checked against the document
 
 geoDB checks every quoted call against the text the lead file itself carries.
@@ -119,7 +123,12 @@ When the point the user confirmed lies far from yours, the preview warns
 `reference_point_far` naming both points and the distance, walks from YOUR
 point, and `map.url` asks the user again with both shown. When the user says
 their point is wrong, preview with `reconfirm` true: it drops their answer and
-asks again. Only a person's
+asks again.
+
+A preview takes one reference point, so preview a block hung from two in two
+parts. Each part answers its own `map.url`: give the user both links, in any
+order, then preview each part again. Only the newest preview can be recorded
+("Recording claims" says what one lead file allows). Only a person's
 own connection may preview, on a project where they may add data and whose
 company pays for geoDB (`plotting_needs_paid_plan` otherwise), after they have
 accepted the plotting terms on the web (`plotting_tos_required` otherwise).

@@ -1602,6 +1602,11 @@
       "remedy": "Say this to the user before the write.",
       "retry": "no"
     },
+    "lab_result_withheld": {
+      "meaning": "(per-row warning) The sample was written but not linked to a lab result: the only result of that name belongs to a certificate QC rejected, or one a re-assay replaced. On an assay write: the certificate itself is refused, so its results were stored and not linked to their samples.",
+      "remedy": "Tell the user. Nothing needs to be sent again: a live result of the same name links when it is imported. Only the user decides whether the certificate's QC review should change.",
+      "retry": "no"
+    },
     "lode_over_statutory_size": {
       "meaning": "(per-row warning) This lode claim is larger than the federal lode maximum (600 x 1500 ft, about 20.66 acres): a side, an end line or the computed area is over it. The claim landed as sent.",
       "remedy": "Tell the user, with the numbers the detail names: an outline over the statutory size is usually a digitising or unit error, or the claim is not a lode. Change it only on their word (update the geometry or the holding type).",

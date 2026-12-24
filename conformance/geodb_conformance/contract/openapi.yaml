@@ -2470,7 +2470,7 @@ paths:
         name: reconfirm
         schema:
           type: boolean
-        description: 'true drops the reference point the user confirmed on this connection
+        description: 'true drops the point the user confirmed for THIS reference_point
           and asks them again: the answer arms a new map.url. Send it when the user
           says their point is wrong, or when the point they confirmed lies far from
           the one the notice states.'
@@ -27805,10 +27805,10 @@ components:
             shape.'
         reconfirm:
           type: boolean
-          description: 'true drops the reference point the user confirmed on this
-            connection and asks them again: the answer arms a new map.url. Send it
-            when the user says their point is wrong, or when the point they confirmed
-            lies far from the one the notice states.'
+          description: 'true drops the point the user confirmed for THIS reference_point
+            and asks them again: the answer arms a new map.url. Send it when the user
+            says their point is wrong, or when the point they confirmed lies far from
+            the one the notice states.'
       required:
       - plot
     ClaimStakeLinkRead:

@@ -245,8 +245,8 @@ records each row names (by `id` as a read returns it, or the identifying
 fields). `retract` moves records to the Trash with everything that belongs
 to them (a hole takes its samples and intervals, and an empty pad its import
 made; a lab, method, standard or catalog entry — a pad, a custom interval type
-and its vocabulary, a lithology or other list entry — only while no live row
-uses it, else `record_in_use`; a photo, a document or an EMPTY set by its
+and its vocabulary, a lithology or other list entry — only while no row uses
+it, for a list entry the Trash counts too, else `record_in_use`; a photo, a document or an EMPTY set by its
 `id`); a dry run lists exactly
 what goes (`cascade`), and the real request needs `"confirm": "retract"`,
 else `confirm_required`. `restore` (`{"intent": "restore", "write_id": …}`)
