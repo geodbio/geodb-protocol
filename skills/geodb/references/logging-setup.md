@@ -21,6 +21,13 @@ What a project's logging setup decides (whether every pick list reads as the cod
   shows: nothing already logged is removed or blanked.
 - **Split geotech.** One project switch replaces the single RQD tab with two
   tabs, Core Recovery and Rock Mass, each logged at its own depth.
+- **On the phone.** For each field of a logging tab, where the phone app draws
+  it: in the form, under More details, or not at all. Until the project
+  chooses, a short common set is in the form, the rest is under More details,
+  and a column hidden on the web is hidden on the phone. Depths and required
+  fields are always in the form. It changes the phone only: the web logging
+  page, exports and stored records stay as they are. A phone takes a change
+  the next time it checks for one.
 
 All of these are set on the Tables & Logging Setup page (its tab strip and
 its options card), the one place for them; the project settings page links
@@ -58,4 +65,7 @@ project, named by the project. Entries ride the same update as `entries`.
 Read the describe contract first, dry-run (a rename's dry run counts the
 records that follow it), tell the user what will change, and send it after
 their yes. Every write can be undone. The setup in force, and one lookup
-list's entries with their pick lists, are read at `logging-setup/`.
+list's entries with their pick lists, are read at `logging-setup/`. With
+`tab` it lists one logging tab's fields and where the phone shows each now:
+read that before changing any, and send only the fields that change (a blank
+puts a field back to the default).

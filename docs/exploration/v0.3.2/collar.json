@@ -185,6 +185,33 @@
       ],
       "description": "A label on the collar, never the unit of the numbers: `total_depth` and `elevation` are stored and read in METRES whatever it says. Sent as `Meters` or `Feet`. ⚠️ Collars send the name; every other record sends the code (`M` / `FT`) — compare accordingly."
     },
+    "location_method": {
+      "enum": [
+        "rtk",
+        "dgps",
+        "handheld",
+        "survey",
+        "lidar",
+        "gps",
+        "map_digitized",
+        "grid_conversion",
+        "other",
+        null
+      ],
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "How the location was found; null when not recorded. The map it was digitized from, when recorded, is a source of the record.\n\n* `rtk` - RTK GPS\n* `dgps` - Differential GPS\n* `handheld` - Handheld GPS\n* `survey` - Professional Survey\n* `lidar` - LiDAR/Photogrammetry\n* `gps` - GPS, type not stated\n* `map_digitized` - Digitized from a map\n* `grid_conversion` - Converted from a local grid\n* `other` - Other"
+    },
+    "location_accuracy_m": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double",
+      "description": "Horizontal accuracy of the location in metres, whatever the project displays; null when not recorded."
+    },
     "xy_units": {
       "type": [
         "string",
@@ -556,6 +583,8 @@
     "id",
     "last_edited",
     "length_units",
+    "location_accuracy_m",
+    "location_method",
     "name",
     "pad",
     "proj4_easting",

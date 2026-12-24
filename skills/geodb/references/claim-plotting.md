@@ -127,8 +127,8 @@ asks again.
 
 A preview takes one reference point, so preview a block hung from two in two
 parts. Each part answers its own `map.url`: give the user both links, in any
-order, then preview each part again. Only the newest preview can be recorded
-("Recording claims" says what one lead file allows). Only a person's
+order, then preview each part again. Every part previewed at its confirmed point
+can then be recorded together ("Recording claims"). Only a person's
 own connection may preview, on a project where they may add data and whose
 company pays for geoDB (`plotting_needs_paid_plan` otherwise), after they have
 accepted the plotting terms on the web (`plotting_tos_required` otherwise).
@@ -152,10 +152,19 @@ preview was replaced or already recorded. A claim that already has a current plo
 here. Recorded claims are private to their project, and every write is undoable:
 undo its `write_id` and the claims go to the project's Trash.
 
+A block previewed in parts is recorded in one go: `previews`, a list of up to five
+`preview_id`s, instead of `preview`. It records all of them or none, and one undo
+takes them all back. The dry run lists each preview with its claims, its lead file
+and the point the user confirmed, and its `url` draws exactly those claims with
+each point marked. Tell the user that list, give them the link, and record the
+same ids after they say yes; the write repeats the list. Plotting a claim again, in
+any preview or in the in-app assistant, retires the preview that held it, so an id
+shown before that is refused, and with it the whole record: run the dry run again
+and ask again. A connection keeps its eight newest confirmed previews.
+
 Recording files the notice as the claims' lead file, and geoDB then holds a lead
 file back from connected AIs until it has reviewed it — even after an undo. So a
-later preview from the same file answers not found. Preview and record every
-claim you mean to plot from one lead file as ONE preview and ONE record (up to
-twenty claims, one reference point); a block bigger than that, or hung from two
-reference points, cannot all be recorded here: tell the user, and plot the rest on
-the project map.
+later preview from the same file answers not found. Preview every claim you mean
+to plot from one lead file, at every reference point it uses, and record them all
+in ONE record. A block too big for five previews cannot all be recorded here: tell
+the user, and plot the rest on the project map.

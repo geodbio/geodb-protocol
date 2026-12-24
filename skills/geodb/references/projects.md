@@ -102,6 +102,15 @@ same download the Terrain & Elevation page starts and answers `status_read`,
 the elevation record to read until it is COMPLETED (usually minutes). It needs
 the Manage Elevation right on the project, one terrain job runs per project at
 a time, a named `data_source` may be no finer than the automatic choice for the
-area (`estimated_size.largest_allowed`), and it is not undoable. A finished fetch REPLACES the project's active
+area (`estimated_size.largest_allowed`), and it is not undoable. The area is the
+project's coverage area, else its drilled collars, else its land holdings; to
+fetch over other ground, name a map layer in `vector_layer` (its id or name).
+`sources_covering_the_area` lists what can be fetched there. Tell the user which
+kind the source is: **bare earth** is the ground, a **surface model** follows
+treetops, so collars can plot below it. In Canada the automatic choice is bare
+earth (lidar where it was flown, else MRDEM, which is modelled where it was not:
+never call it surveyed). Heights stay in the datum the source states
+(`vertical_datum`); a source with a `credit` needs that credit wherever its
+terrain is shown outside geoDB. A finished fetch REPLACES the project's active
 terrain, an uploaded survey too: the dry run's `replaces_active` names it, so
 tell the user and let them decide.

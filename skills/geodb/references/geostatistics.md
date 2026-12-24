@@ -108,6 +108,8 @@ sample spacing estimates it best), the **sill** (where it levels off) and the
   minor ranges with their orientation. Rotation conventions differ between
   software packages (azimuth clockwise from north, dip sign, the order of
   rotations): state the one you used, or the numbers cannot be reproduced.
+  Two angles leave the semi-major axis horizontal; a dipping body whose long
+  axis rakes in its plane needs the third, the turn about the major axis.
 - **Skewed grades** give noisy variograms. A normal-score or log transform,
   or a pairwise-relative variogram, shows the structure more clearly; say
   which you used. Its ranges and anisotropy carry over; its sill does not:

@@ -19,6 +19,8 @@ protocol:
     -> collapse near-coincident points, log10 transform
     -> radial basis interpolation (linear kernel) onto a regular grid
     -> the isosurface at the cutoff, speckle removed, decimated to a budget
+       (optional, off by default: cut at a distance from the nearest composite,
+       cut at the ground, one domain's samples only)
     -> one .glb in the project's local grid, Z up
     -> checks -> upload -> a MeshLayer with its run (manifest + this file)
 
@@ -78,7 +80,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-RECIPE_VERSION = '1.2'
+RECIPE_VERSION = '1.3'
 
 #: Every setting. A parameters file overrides any of them; the manifest
 #: records the full set a run used. The solver settings are the defaults of
@@ -111,10 +113,18 @@ DEFAULTS = {
     'color': [230, 159, 0],     # the shell's colour, RGB 0 to 255
     # From a fitted variogram (optional): the search ellipse that scales the
     # interpolant, {"azimuth": deg clockwise from grid north, "dip": deg down
-    # of the major axis, "ranges": [major, semi-major, minor] in grid units}.
+    # of the major axis, "plunge": deg the other two axes turn about it (0 or
+    # absent: none), "ranges": [major, semi-major, minor] in grid units}.
     'anisotropy': None,
     'variogram_run': None,      # the ModelRun id the anisotropy came from (recorded as an input)
     'variogram_fingerprint': None,  # that run's manifest_sha256, as model-runs/ served it
+    # Three limits on the shell, all off by default (the user's to set).
+    'max_extrapolation': None,  # metres: no shell further than this from the nearest composite
+    'topography': None,         # no shell above the ground: "collars" (the surface through the hole tops) or a CSV
+                                # file with columns x, y, z in the project's local grid
+    'domain_file': None,        # a tags file written by domain_coding.py (CSV or Parquet: id + domain columns)
+    'domain_column': 'domain',  # the tag column in that file
+    'domain': None,             # use only the samples tagged with this value; None = every sample
     'cutoff_confirmed_by': None,    # who confirmed the cutoff, in words ("the user, in chat")
 }
 TO_PPM = {'ppm': 1.0, 'g/t': 1.0, 'gpt': 1.0, 'ppb': 1e-3, 'pct': 1e4, '%': 1e4, 'percent': 1e4}
@@ -255,6 +265,39 @@ def grid_fields(row):
 SAMPLE_FIELDS = ['id', 'name', 'bhid', 'depth_from', 'depth_to', 'xyz_from', 'xyz_to', 'set_id']
 VALUE_FIELDS = ['sample_type', 'sample_id', 'sample_name', 'excluded', 'value', 'units', 'below_detection',
                 'detection_limit']
+DOMAIN_FIELDS = ['id', 'domain']
+SURFACE_FIELDS = ['x', 'y', 'z']
+
+
+def read_domain_file(path, column):
+    """``[{"id", "domain"}]`` from a domain_coding.py tags file (CSV or
+    Parquet with an ``id`` column and the tag ``column``)."""
+    if path.lower().endswith('.parquet'):
+        import pyarrow.parquet as pq
+        table = pq.read_table(path, columns=['id', column]).to_pydict()
+        ids, tags = table['id'], table[column]
+    else:
+        import csv
+        with open(path, encoding='utf-8', newline='') as handle:
+            reader = list(csv.DictReader(handle))
+        ids, tags = [r['id'] for r in reader], [r[column] for r in reader]
+    return [{'id': int(i), 'domain': (None if t in (None, '') else str(t))} for i, t in zip(ids, tags, strict=True)]
+
+
+def read_surface_file(path):
+    """``[{"x", "y", "z"}]`` from a CSV of ground points in the project's
+    local grid, as served (Z in the grid's own Z unit)."""
+    import csv
+    with open(path, encoding='utf-8-sig', newline='') as handle:
+        rows = [{str(k).strip().lower(): v for k, v in row.items()} for row in csv.DictReader(handle)]
+    try:
+        out = [{k: float(row[k]) for k in SURFACE_FIELDS} for row in rows]
+    except (KeyError, TypeError, ValueError):
+        out = []
+    if len(out) < 3 or not all(math.isfinite(v) for row in out for v in row.values()):
+        raise SystemExit(f'"topography" {os.path.basename(path)} must be a CSV with number columns x, y, z in the '
+                         f'project\'s local grid and at least 3 points. Nothing was built.')
+    return out
 
 
 def now():
@@ -286,9 +329,20 @@ def pull_inputs(p, snapshot=None):
         {'what': f'laboratory values of {p["element"]} (the drill samples\' rows are used)',
          'read': 'assay-results/', 'filters': value_filters, 'fields': VALUE_FIELDS},
     ]
+    files = []                                  # files the run reads: inputs too, kept in the snapshot
+    if p['domain_file']:
+        inputs.append({'what': 'domain tags of the drill samples, made by domain_coding.py (re-make them before '
+                               'this run when the mesh or the samples change)',
+                       'filters': {'file': os.path.basename(p['domain_file']), 'column': p['domain_column']},
+                       'fields': DOMAIN_FIELDS})
+        files.append(lambda: read_domain_file(p['domain_file'], p['domain_column']))
+    if p['topography'] and p['topography'] != 'collars':
+        inputs.append({'what': 'ground surface points in the project local grid',
+                       'filters': {'file': os.path.basename(p['topography'])}, 'fields': SURFACE_FIELDS})
+        files.append(lambda: read_surface_file(p['topography']))
     if snapshot:
         recorded, pulls = read_snapshot(snapshot)
-        if [i.get('read') for i in recorded] != [i['read'] for i in inputs]:
+        if [i.get('read') or i['what'] for i in recorded] != [i.get('read') or i['what'] for i in inputs]:
             raise SystemExit('The snapshot holds other pulls than this recipe makes; nothing was built.')
         for item, done in zip(inputs, recorded, strict=True):
             item.update({k: done[k] for k in ('filters', 'rows', 'fingerprint', 'pulled_at', 'snapshot') if k in done})
@@ -301,15 +355,29 @@ def pull_inputs(p, snapshot=None):
                              'Tell the user; nothing was built.')
         inputs[0]['fields'] = grid_fields(grid)
         pulled = [[grid], pull_samples(sample_filters), pull('assay-results/', **value_filters)]
+        pulled += [read() for read in files]
         texts = []
         for item, rows in zip(inputs, pulled, strict=True):
             texts.append(row_texts(rows, item['fields']))
             item.update({'rows': len(rows), 'fingerprint': fingerprint_of_texts(texts[-1]), 'pulled_at': now()})
-    grid_rows, sample_rows, value_rows = ([json.loads(t) for t in group] for group in texts)
+    grid_rows, sample_rows, value_rows = ([json.loads(t) for t in group] for group in texts[:3])
     kept = one_pass(p, sample_rows, inputs[1]['filters'])
     kept = [{**s, 'hole': s['bhid']['hole_id']} for s in kept]
-    values = join_values(kept, value_rows)
+    values = join_values(kept, value_rows)      # joined over the whole pass; in_domain narrows the samples after
     return grid_rows[0], kept, values, inputs, texts
+
+
+def in_domain(p, samples, inputs, texts):
+    """The samples tagged with ``domain`` (every one when it is not set), as
+    variogram.py takes them."""
+    domain = p['domain']['tag'] if isinstance(p['domain'], dict) else p['domain']
+    if domain is None:
+        return samples
+    if not p['domain_file']:
+        raise SystemExit('"domain" is set but no "domain_file" names the tags. Run domain_coding.py first.')
+    at = next(i for i, item in enumerate(inputs) if item['fields'] == DOMAIN_FIELDS)
+    tags = {row['id']: row['domain'] for row in map(json.loads, texts[at])}
+    return [s for s in samples if tags.get(s['id']) == str(domain)]
 
 
 def pass_filters(p):
@@ -499,9 +567,10 @@ def anisotropy_matrix(anisotropy):
 
     Convention (state it with any numbers you carry over): X east, Y north,
     Z up, in grid units. The major axis points along ``azimuth`` (degrees
-    clockwise from grid north) and plunges ``dip`` degrees below horizontal;
-    the semi-major axis is horizontal, 90 degrees clockwise of the major;
-    the minor axis is perpendicular to both. Distances along each axis are
+    clockwise from grid north), ``dip`` degrees below horizontal; the
+    semi-major axis is horizontal, 90 degrees clockwise of the major, then
+    turned with the minor by ``plunge`` degrees about the major axis,
+    clockwise looking along it; the minor axis is perpendicular to both. Distances along each axis are
     divided by its range and multiplied by the major range, so the major
     direction keeps its own scale."""
     if not anisotropy:
@@ -510,19 +579,119 @@ def anisotropy_matrix(anisotropy):
     major, semi, minor = (float(r) for r in anisotropy['ranges'])
     u = np.array([math.sin(az) * math.cos(dip), math.cos(az) * math.cos(dip), -math.sin(dip)])
     v = np.array([math.cos(az), -math.sin(az), 0.0])
+    if anisotropy.get('plunge'):
+        t = math.radians(float(anisotropy['plunge']))
+        v = math.cos(t) * v + math.sin(t) * np.cross(u, v)
     w = np.cross(u, v)
     return np.vstack([u, v * (major / semi), w * (major / minor)])
 
 
-def solve_field(points, solved, p, scale):
+def box_margin(p, points, scale):
+    """The padding of the model box around ``points``. With a
+    ``max_extrapolation`` it reaches two cells past it, so the shell closes
+    inside the box. The solve and the checks both ask this function."""
+    margin = (p['margin'] if p['margin'] is not None else p['composite_length']) * scale
+    if p['max_extrapolation'] is not None:
+        cells, span = max(int(p['grid_res']), 2), float(np.ptp(points, axis=0).max())
+        margin = max(margin, (p['max_extrapolation'] * scale + 2.0 * span / cells) / (1.0 - 4.0 / cells))
+    return margin
+
+
+def hole_tops(samples):
+    """Where each hole starts: its shallowest positioned sample carried back
+    up to depth 0 along that sample's own direction."""
+    first = {}
+    for s in samples:
+        if s['xyz_from'] is None or s['xyz_to'] is None or s['depth_to'] <= s['depth_from']:
+            continue
+        if s['hole'] not in first or s['depth_from'] < first[s['hole']]['depth_from']:
+            first[s['hole']] = s
+    tops = [np.asarray(s['xyz_from']) - (np.asarray(s['xyz_to']) - np.asarray(s['xyz_from']))
+            * (s['depth_from'] / (s['depth_to'] - s['depth_from'])) for s in first.values()]
+    return np.asarray(tops, dtype=np.float64).reshape(-1, 3)
+
+
+def ground(points):
+    """``height(xy)`` of the surface through ``points``: linear between them,
+    the nearest one's height outside their hull. Points on one line give the
+    height along that line (level across it); one point gives a level plane."""
+    from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+    xy, inverse = np.unique(np.round(points[:, :2], 3), axis=0, return_inverse=True)
+    z = np.bincount(inverse.ravel(), weights=points[:, 2]) / np.bincount(inverse.ravel())
+    centre = xy.mean(axis=0)
+    _u, size, axis = np.linalg.svd(xy - centre, full_matrices=False)
+    if len(xy) < 3 or size[1] <= 1e-6 * size[0]:
+        along = (xy - centre) @ axis[0]
+        order = np.argsort(along)
+        return lambda at: np.interp((np.asarray(at) - centre) @ axis[0], along[order], z[order])
+    inside, outside = LinearNDInterpolator(xy, z), NearestNDInterpolator(xy, z)
+
+    def height(at):
+        found = inside(at)
+        return np.where(np.isnan(found), outside(at), found)
+    return height
+
+
+def limit_field(p, field, origin, cell, level, solved, points, scale, height):
+    """``field`` cut by the limits that are set, as a smooth minimum: each
+    limit is a second field that falls through ``level`` exactly at the limit
+    (``max_extrapolation`` from the nearest composite; the ground), and the
+    lower of the two is kept. Setting nodes to a floor would give stair steps."""
+    if p['max_extrapolation'] is None and height is None:
+        return field
+    from scipy.spatial import cKDTree
+    slope = max(float(solved.max()) - level, 1e-3) / (10.0 * cell)      # peak to cutoff over ten cells
+    xs, ys, zs = (origin[i] + cell * np.arange(n) for i, n in enumerate(field.shape))
+    flat = np.stack(np.meshgrid(xs, ys, indexing='ij'), axis=-1).reshape(-1, 2)
+    surface = None if height is None else height(flat)
+    tree = cKDTree(points)
+    out = field.copy()
+    for k, z in enumerate(zs):
+        room = np.full(len(flat), np.inf)
+        if p['max_extrapolation'] is not None:
+            distance, _ = tree.query(np.column_stack([flat, np.full(len(flat), z)]))
+            room = p['max_extrapolation'] * scale - distance
+        if surface is not None:
+            room = np.minimum(room, surface - z)
+        out[:, :, k] = np.minimum(out[:, :, k], (level + slope * room).reshape(field.shape[:2]))
+    return out
+
+
+def limit_checks(p, vertices, points, origin, cell, scale, height):
+    """The checks of the limits that are set, on the finished vertices."""
+    checks = []
+    if p['max_extrapolation'] is not None:
+        from scipy.spatial import cKDTree
+        limit, far = p['max_extrapolation'] * scale, float(cKDTree(points).query(vertices)[0].max())
+        checks.append({'name': 'within_max_extrapolation', 'pass': far <= limit + cell / 2.0,
+                       'detail': f'the furthest vertex is {far:.4g} grid units from the nearest composite; the limit '
+                                 f'is {limit:.4g} (tolerance half a grid cell, {cell / 2.0:.3g}: between nodes the '
+                                 f'distance is read along a straight line)'})
+    if height is not None:
+        over = vertices[:, 2] - height(vertices[:, :2])
+        base = np.floor((vertices[:, :2] - origin[:2]) / cell + 1e-6)
+        near = np.max([height(origin[:2] + cell * (base + corner)) for corner in ((0, 0), (1, 0), (0, 1), (1, 1))],
+                      axis=0)
+        checks.append({'name': 'below_ground', 'pass': bool(np.all(vertices[:, 2] <= near + 0.01 * cell)),
+                       'detail': f'no vertex may be above the highest ground at the corners of its own grid column '
+                                 f'({cell:.3g} grid units wide: the ground is read once per column); at its own '
+                                 f'position the highest vertex is {max(float(over.max()), 0.0):.3g} grid units above '
+                                 f'the surface'})
+    return checks
+
+
+def solve_field(points, solved, p, scale, around=None):
     """Radial basis interpolation onto a regular grid of cubic cells over the
     data's box plus a margin, in the anisotropy's stretched space when one is
-    given. Returns ``(field[nx, ny, nz], origin, cell)``."""
+    given. ``around``: the composites the box is drawn round when a
+    ``max_extrapolation`` is measured from them (default ``points``). Returns
+    ``(field[nx, ny, nz], origin, cell)``."""
     from scipy.interpolate import RBFInterpolator
     stretch = anisotropy_matrix(p['anisotropy'])
     to_space = (lambda xyz: xyz) if stretch is None else (lambda xyz: xyz @ stretch.T)
-    margin = (p['margin'] if p['margin'] is not None else p['composite_length']) * scale
-    low, high = points.min(axis=0) - margin, points.max(axis=0) + margin
+    boxed = points if around is None or p['max_extrapolation'] is None else around
+    margin = box_margin(p, boxed, scale)
+    low, high = boxed.min(axis=0) - margin, boxed.max(axis=0) + margin
     extent = np.maximum(high - low, 1e-6)
     cell = float(extent.max()) / float(max(int(p['grid_res']), 2))
     dims = np.maximum(np.ceil(extent / cell).astype(int) + 1, 2)
@@ -653,7 +822,7 @@ def run_checks(p, vertices, faces, volume, points, values, field, origin, cell, 
                               f'{int(np.count_nonzero(shared != 2))} edges are not shared by exactly two triangles '
                               f'(the shell runs to the edge of the model box, or was decimated open)')
                    + f'; {int(np.count_nonzero(areas <= 0))} degenerate triangles'})
-    margin = (p['margin'] if p['margin'] is not None else p['composite_length']) * scale
+    margin = box_margin(p, points, scale)
     low, high = points.min(axis=0) - margin, points.max(axis=0) + margin
     inside = bool(np.all(vertices.min(axis=0) >= low - 1e-6) and np.all(vertices.max(axis=0) <= high + 1e-6))
     checks.append({'name': 'inside_drilled_volume', 'pass': inside,
@@ -665,10 +834,12 @@ def run_checks(p, vertices, faces, volume, points, values, field, origin, cell, 
     if above.any() and (~above).any():
         captured = float(np.mean(at_points[above] >= level))
         excluded = float(np.mean(at_points[~above] < level))
+        metal = float(values[at_points >= level].sum() / values.sum()) if values.sum() > 0 else 0.0
         checks.append({'name': 'honours_data', 'pass': captured >= 0.9 and excluded >= 0.9,
                        'detail': f'{captured:.0%} of the {int(above.sum())} composites at or above the cutoff are '
                                  f'inside the shell and {excluded:.0%} of the {int((~above).sum())} below it are '
-                                 f'outside (read on the interpolated field at each composite)'})
+                                 f'outside (read on the interpolated field at each composite); {metal:.0%} of the '
+                                 f'metal (grade x length, every composite taken at one length) is inside'})
     else:
         checks.append({'name': 'honours_data', 'pass': False,
                        'detail': 'the composites are all on one side of the cutoff: there is no shell to test'})
@@ -840,8 +1011,14 @@ def say(line):
 def disclosure(p, assumed, how):
     """What a reviewer needs to read the shell, as this recipe made it (the
     AI or person running it corrects anything it changed)."""
+    domain = p['domain']['tag'] if isinstance(p['domain'], dict) else p['domain']
+    limit, collars = p['max_extrapolation'], p['topography'] == 'collars'
+    surface = ('the surface through the hole tops' if collars else
+               f'the ground points of {os.path.basename(p["topography"])}' if p['topography'] else None)
     return {
-        'domain': 'none: every positioned drill sample of the sampling pass, no geological domain split',
+        'domain': ('none: every positioned drill sample of the sampling pass, no geological domain split'
+                   if domain is None else
+                   f'the samples tagged "{domain}" in {os.path.basename(p["domain_file"] or "")}'),
         'sample_population': (f'drill samples of sampling pass {p["sample_set"]}' if p['sample_set'] is not None
                               else 'drill samples of the project\'s one sampling pass')
                              + f', {p["source_type"]} values of {p["element"]}',
@@ -856,14 +1033,25 @@ def disclosure(p, assumed, how):
         'assumptions': [f'several results for one sample: the {p["merge_strategy"]} is kept '
                         f'({assumed.get("merged", 0)} samples had more than one)',
                         f'{assumed.get("unknown_units", 0)} values in units not recognised were left out',
-                        f'points closer than {p["merge_tol"] if p["merge_tol"] is not None else p["composite_length"] / 4.0:g} m are merged'],
+                        f'points closer than {p["merge_tol"] if p["merge_tol"] is not None else p["composite_length"] / 4.0:g} m are merged']
+                       + ([f'the ground is {surface}'
+                           + (', each hole\'s shallowest sample carried straight up to depth 0' if collars else '')
+                           + '; linear between points, the nearest point\'s height outside them'] if surface else []),
         'limitations': ['an interpolated surface for visualisation, not a mineral resource estimate',
-                        'no geological domain constrains the interpolation'],
+                        'no geological domain constrains the interpolation' if domain is None else
+                        'the domain chooses the samples; the shell is not cut at the domain\'s own boundary']
+                       + ([f'the shell stops {limit:g} m from the nearest composite: that edge is the limit, not a '
+                           f'grade boundary'] if limit is not None else [])
+                       + (['between and beyond the holes the ground is interpolated from the hole tops, not '
+                           'surveyed'] if collars else []),
         'cutoff': f'{p["cutoff"]:g} {p["units"]}',
         'cutoff_confirmed_by': p.get('cutoff_confirmed_by') or 'not stated',
         'interpolant': f'radial basis function, {p["kernel"]} kernel, smoothing {p["smoothing"]:g}'
                        + (f', in the space of the search ellipse {p["anisotropy"]} (azimuth clockwise from grid '
-                          f'north, dip down, ranges major / semi-major / minor in grid units)'
+                          f'north, dip down, '
+                          + ('plunge the turn about the major axis, clockwise looking along it, '
+                             if p['anisotropy'].get('plunge') else '')
+                          + 'ranges major / semi-major / minor in grid units)'
                           if p['anisotropy'] else ', isotropic')
                        + f'; isosurface by {how.get("isosurface", "marching cubes")}',
         'range_anisotropy_source': ({'run': p['variogram_run']} if p['variogram_run'] else
@@ -879,10 +1067,21 @@ def disclosure(p, assumed, how):
              'effect': ('ranges and anisotropy from the variogram run' if p['variogram_run'] else
                         'ranges and anisotropy from the parameters' if p['anisotropy'] else
                         'an isotropic shell: no direction of continuity is followed')},
-            {'choice': 'no capping and no geological domain split',
-             'alternatives': ['cap the top values', 'build one shell per geological domain'],
+            {'choice': 'no capping' + (' and no geological domain split' if domain is None else ''),
+             'alternatives': ['cap the top values'] + (['build one shell per geological domain'] if domain is None
+                                                       else []),
              'reason': 'the shell draws a grade threshold; no tonnage or mean grade is reported from it',
              'effect': 'isolated high values can widen the shell where the drilling is sparse'},
+            *([{'choice': f'only the samples of domain "{domain}"', 'alternatives': ['every sample of the pass'],
+                'reason': 'set in the parameters',
+                'effect': 'samples outside the domain neither support nor stop the shell; a composite whose middle '
+                          'is outside it is left out'}] if domain is not None else []),
+            *([{'choice': f'no shell further than {limit:g} m from the nearest composite',
+                'alternatives': ['no limit: the shell runs to the edge of the model box', 'another distance'],
+                'reason': 'set in the parameters', 'effect': 'the shell is cut and closed at that distance'}]
+              if limit is not None else []),
+            *([{'choice': f'no shell above {surface}', 'alternatives': ['no ground surface', 'a surveyed surface'],
+                'reason': 'set in the parameters', 'effect': 'the shell is cut at the ground'}] if surface else []),
         ],
     }
 
@@ -926,6 +1125,10 @@ def main(argv):
     if str(p['units']).strip().lower() not in TO_PPM:
         raise SystemExit(f'"units" must be one of {", ".join(sorted(TO_PPM))}.')
     p['cutoff'] = float(p['cutoff'])
+    if p['max_extrapolation'] is not None:
+        p['max_extrapolation'] = float(p['max_extrapolation'])
+        if not 0.0 < p['max_extrapolation'] < math.inf or int(p['grid_res']) < 8:
+            raise SystemExit('"max_extrapolation" is a distance in metres above 0 (with "grid_res" 8 or more).')
     with open(os.path.abspath(__file__), encoding='utf-8') as handle:
         recipe = handle.read()
     env = environment()
@@ -942,10 +1145,10 @@ def main(argv):
         for index, item in enumerate(inputs):
             stated = recorded[index].get('fingerprint') if index < len(recorded) else None
             if stated != item['fingerprint']:
-                raise SystemExit(f'The snapshot of pull {index} ({item["read"]}) is not the data the filed run '
+                raise SystemExit(f'The snapshot of pull {index} ({item.get("read") or item["what"]}) is not the data the filed run '
                                  f'recorded (fingerprint {item["fingerprint"]}, filed {stated}). Nothing was built.')
     for item in inputs:
-        say(f'pull {item["read"]}: {item["rows"]} rows, fingerprint {item["fingerprint"]}')
+        say(f'pull {item.get("read") or item["what"]}: {item["rows"]} rows, fingerprint {item["fingerprint"]}')
     if p['variogram_run'] is not None:
         # The fitted variogram this shell takes its anisotropy from (a ModelRun of the project):
         # a re-fitted variogram then flags the shell as "inputs may have changed".
@@ -961,13 +1164,23 @@ def main(argv):
     if z_to_xy != 1.0:
         samples = [{**s, 'xyz_from': _z_scaled(s['xyz_from'], z_to_xy), 'xyz_to': _z_scaled(s['xyz_to'], z_to_xy)}
                    for s in samples]
+    of_pass = samples
+    samples = in_domain(p, samples, inputs, texts)
     points, composite_values, scale = composites(p, samples, grades)
     if len(composite_values) < 4:
         raise SystemExit(f'Only {len(composite_values)} composites carry a {p["element"]} value on positioned '
                          f'samples; a shell needs data. Nothing was built.')
+    height = None
+    if p['topography']:
+        # From the whole pass, not the domain's samples: every hole has a top.
+        file_rows = [] if p['topography'] == 'collars' else [
+            json.loads(t) for t in texts[next(i for i, item in enumerate(inputs) if item['fields'] == SURFACE_FIELDS)]]
+        height = ground(hole_tops(of_pass) if p['topography'] == 'collars' else
+                        np.array([[r['x'], r['y'], r['z'] * z_to_xy] for r in file_rows]))
     solve_points, solved = precondition(points, composite_values, p, scale)
-    field, origin, cell = solve_field(solve_points, solved, p, scale)
+    field, origin, cell = solve_field(solve_points, solved, p, scale, around=points)
     level = float(transform([p['cutoff']], p)[0])
+    field = limit_field(p, field, origin, cell, level, solved, points, scale, height)
     vertices, faces, how = isosurface(field, origin, cell, level, p)
     if len(faces) == 0:
         raise SystemExit(f'No surface at {p["cutoff"]} {p["units"]}: the interpolated grades run from '
@@ -985,6 +1198,7 @@ def main(argv):
         unit = 'feet' if scale > 2 else 'metres'
     checks = run_checks(p, vertices, faces, volume, points, composite_values, field, origin, cell, level, glb,
                         unit, scale)
+    checks += limit_checks(p, vertices, points, origin, cell, scale, height)
     checks.append(values_check(assumed))
     checks.append(environment_check(env))
     for check in checks:

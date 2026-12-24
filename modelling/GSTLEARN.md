@@ -82,7 +82,7 @@ across it. For the fit, `recipes/variogram.py` fits all directions and the
 downhole variogram together with the sill tied to the declustered variance,
 and returns the `parameters` used below. Build the gstlearn model from them:
 
-    model = gl.Model.createFromParam(gl.ECov.SPHERICAL, sill=s1, ranges=[major, semi, minor], angles=[90 - azimuth, dip, 0])
+    model = gl.Model.createFromParam(gl.ECov.SPHERICAL, sill=s1, ranges=[major, semi, minor], angles=[90 - azimuth, dip, plunge])
     model.addCovFromParam(gl.ECov.NUGGET, sill=nugget)
     model.setDriftIRF(0)            # ordinary kriging: an unknown, locally constant mean
 
@@ -96,7 +96,7 @@ variogram.
 ### The search plan and neighbourhood analysis
 
     neigh = gl.NeighMoving.create(False, nmaxi, radius, nmini, nsect, nsmax,
-                                  coeffs=[1, semi / major, minor / major], angles=[90 - azimuth, dip, 0])
+                                  coeffs=[1, semi / major, minor / major], angles=[90 - azimuth, dip, plunge])
     option = gl.KrigOpt(); option.setOptionCalcul(gl.EKrigOpt.BLOCK, [4, 4, 2])     # block discretisation
     res = gl.krigtest(db, grid, model, neigh, block_rank, option, False)   # rank 0: see the traps (recipe `krigtest`)
 

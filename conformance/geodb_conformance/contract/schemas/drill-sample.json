@@ -452,6 +452,22 @@
               },
               "description": "Present only when there is one: `field_xrf_value_on_row` — this sample holds both a laboratory and a field-XRF value for an element."
             },
+            "blank_values": {
+              "type": "array",
+              "description": "Present only when an element merged by source (`ranked`) has NO value for a reason worth telling: `value_source.text` says it. `another_result_to_choose` true: QC rejected every result in use and another by the same method is kept; a person can choose it (an `update` of this assay's id with `reported_certificate`). Ask the user which.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "element": {
+                    "type": "string"
+                  },
+                  "value_source": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            },
             "elements": {
               "type": "array",
               "items": {
@@ -481,6 +497,54 @@
                       "field_xrf"
                     ],
                     "description": "Where the value comes from: `lab` (laboratory results) or `field_xrf` (portable-XRF readings). Merged within its source, never across: an element with both has two entries, the laboratory value first."
+                  },
+                  "value_source": {
+                    "type": "object",
+                    "description": "Only for an element the settings merge by source (strategy `ranked`): where this value came from. `source` is the kind of source (`lab_certificate`, `handwritten_log`, `typed_report`, `digital_compilation`, `field_capture`, `other`, `not_stated`); `stated` false means its certificate states no source type; `chosen_by_person` means a person picked the value; `better_source_rejected` names a higher source whose value QC set aside (`better_source_replaced`: by a re-assay); `text` says it all in one line to show the user.",
+                    "properties": {
+                      "source": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "source_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "stated": {
+                        "type": "boolean"
+                      },
+                      "certificates": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "below_detection": {
+                        "type": "boolean"
+                      },
+                      "over_range": {
+                        "type": "boolean"
+                      },
+                      "blank": {
+                        "type": "boolean"
+                      },
+                      "chosen_by_person": {
+                        "type": "boolean"
+                      },
+                      "better_source_rejected": {
+                        "type": "string"
+                      },
+                      "better_source_replaced": {
+                        "type": "boolean"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    }
                   }
                 }
               }

@@ -39,6 +39,13 @@ yes (`run_environment_unpinned`); the recipe stops before uploading anything.
    If the project holds a fitted variogram for this variable and domain
    (`model-runs/?kind=variogram`), take the shell's interpolant from it
    ("Variograms, validation and estimate reports", step 5).
+   A shell drawn past the data is open or bulges: offer the user the
+   reference recipe's limits, all off until they choose one:
+   `max_extrapolation` (metres from the nearest composite; the shell may pass
+   it by up to half a grid cell, so for a firm limit set it that much lower
+   and check the furthest vertex in the dry run), `topography`
+   (`"collars"`, the surface through the hole tops, or a CSV of ground points
+   on the local grid) and `domain_file` with `domain`.
 3. **The user sets the cutoff.** Ask and confirm it; never take it from a
    percentile (on data with two populations a percentile falls between them).
    Use drill samples only unless the user says otherwise, and never pool
@@ -89,7 +96,7 @@ yes (`run_environment_unpinned`); the recipe stops before uploading anything.
    and a shell that follows grade should leave them out. Report the check as
    it came out, never as a pass, with three numbers: the share of composites
    at or above the cutoff inside, the share of the METAL inside (grade times
-   length, over all composites), and how many of the missed ones stand alone.
+   length, over all composites; the recipe states it), and how many of the missed ones stand alone.
    A shell that misses a third of those composites but holds most of the
    metal usually follows the zone; one that misses runs of adjacent
    composites does not, so check the orientation, the ranges and the domain.
@@ -207,6 +214,10 @@ limits.
    fit (each direction to its own max fit lag, each downhole lag over its
    pairs' real 3D vectors, the total sill tied to the declustered variance)
    and files it; use it or its functions rather than writing that fit anew.
+   A dipping body whose long axis rakes in its plane needs all three angles
+   (`azimuth`, `dip`, `plunge`; step 8 of that section states them): the
+   recipe's `plane_angles` gives them from the plane and its long axis, and
+   the shell and the estimate read the same three.
    For a quick visual shell on a fine grid (hundreds of thousands of nodes),
    do not krige every node with a unique or a large moving neighbourhood: it
    takes minutes even at a few thousand points; use SPDE. That is a rule
@@ -443,7 +454,8 @@ stated, and never runs or judges it.
 2. **The `parameters` carry the result.** A variogram: `variable`,
    `domain`, `transform`, `nugget`, `structures` (each with `model`,
    `sill` and `ranges`: major, semi-major, minor), `anisotropy` (the
-   orientation of those ranges, with the rotation convention you used) and
+   orientation of those ranges: `azimuth`, `dip` and, when it is not 0,
+   `plunge`, as step 8 defines them, with the convention stated) and
    `directions` (each experimental direction's `azimuth`, `dip`, `lag`,
    `lag_tolerance` and `n_lags`); its `disclosure` adds `how_fitted`. A
    validation names its `subject` and reports each test in `checks`, one

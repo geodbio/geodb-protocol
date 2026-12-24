@@ -131,7 +131,9 @@ gives the same notice with a `reason_code` and a `remedy`:
 Elevation right opens the 3D view, or starts the download on the web under
 Terrain & Elevation, Source tab) or `terrain_no_project_area` (no coverage area
 and no drilled collar with a position, so there is nothing to fetch for: collars
-need coordinates and a coordinate system first). Tell the user which, and where
+need coordinates and a coordinate system first, or `fetch_terrain` takes the land
+holdings or a map layer you name as the area). Terrain facts with a `credit` (its
+source's own words) need it beside any picture of that terrain you make. Tell the user which, and where
 to start it. After a project's first collars load, read the link before you say
 terrain is on its way: say so only when the answer says terrain is building.
 

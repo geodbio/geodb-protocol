@@ -160,6 +160,22 @@
       "type": "string",
       "description": "`lab` — a laboratory job. `field_xrf` — a portable-XRF reading session (field XRF; check its calibration against laboratory pairs before treating it as grade). geoDB returns its values beside laboratory results, labelled, and never merges the two into one value; the assay reads, verdicts and intercepts take `source_type=lab|field_xrf` to read one.\n\n* `lab` - Laboratory\n* `field_xrf` - Field XRF"
     },
+    "source_kind": {
+      "enum": [
+        "lab_certificate",
+        "handwritten_log",
+        "typed_report",
+        "digital_compilation",
+        "field_capture",
+        "other",
+        null
+      ],
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What these values were taken from. Null: not stated; merge settings that rank by source then treat it as a laboratory certificate, unless `status` is `unverified`, which ranks last.\n\n* `lab_certificate` - Lab certificate\n* `handwritten_log` - Handwritten log\n* `typed_report` - Typed report\n* `digital_compilation` - Digital compilation\n* `field_capture` - Field capture\n* `other` - Other"
+    },
     "notes": {
       "type": [
         "string",
@@ -283,6 +299,7 @@
     "project",
     "qaqc_status",
     "result_count",
+    "source_kind",
     "source_type",
     "status",
     "superseded_by",

@@ -51,6 +51,8 @@
     "model",
     "project",
     "qc_mapping",
+    "reason",
+    "reason_by",
     "records",
     "sample_set",
     "set",
@@ -59,6 +61,8 @@
   "undo_body_keys": [
     "dry_run",
     "intent",
+    "reason",
+    "reason_by",
     "write_id"
   ],
   "dataset_body_keys": [
@@ -75,7 +79,9 @@
     "dry_run",
     "intent",
     "model",
-    "plan_token"
+    "plan_token",
+    "reason",
+    "reason_by"
   ],
   "intents": {
     "create": {
@@ -863,6 +869,12 @@
       "remedy": "This record is shared by every project in the company; ask a person with access to all of them, or make the change in the web app.",
       "retry": "no"
     },
+    "outside_effect_not_done": {
+      "http": 200,
+      "meaning": "(approval status) The approved rows were saved, but a step outside the records that goes with them was not finished, or may not have been.",
+      "remedy": "Read the message: it names each step and says whether to prepare it again. Never repeat a payment it says was made or may have been made.",
+      "retry": "no"
+    },
     "own_restore_door": {
       "http": 409,
       "meaning": "The batch holds a record that comes back only through its own restore, one at a time (a mesh layer, a constraint set, a constraint or a model run; `offending.own_restore` names them). A batch restore never brings it back. Nothing was restored.",
@@ -907,7 +919,7 @@
     },
     "plot_preview_required": {
       "http": 409,
-      "meaning": "A plotted-claims record names a preview this connection made on this project, and none matches (replaced by a newer preview, already recorded, or never made).",
+      "meaning": "A plotted-claims record names a preview this connection made on this project, and none matches (a claim in it was plotted again, it is already recorded, it is older than the 8 a connection keeps, or it was never made). A record naming several previews is refused whole.",
       "remedy": "Preview the claims (GET /api/v2/claim-plots/preview/), show the user, and record the preview_id that answer gives.",
       "retry": "no"
     },
@@ -1231,8 +1243,8 @@
     },
     "terrain_no_project_area": {
       "http": 400,
-      "meaning": "There is no area to fetch terrain for: the project has no coverage area and no drilled collar with a position. Collars are placed through the coordinate system they carry, so collars loaded without one are not located. A view link's notice says it; a Project fetch_terrain is refused with it and nothing was queued.",
-      "remedy": "Load the drill collars with their coordinates and coordinate system (or ask the user to set the coverage area on the Terrain & Elevation page), then send the fetch again.",
+      "meaning": "There is no area to fetch terrain for: the project has no coverage area, no drilled collar with a position and (for a fetch) no land holdings this connection can see. Collars are placed through the coordinate system they carry, so collars loaded without one are not located. A view link's notice says it; a Project fetch_terrain is refused with it and nothing was queued.",
+      "remedy": "Load the drill collars with their coordinates and coordinate system (or ask the user to set the coverage area on the Terrain & Elevation page), then send the fetch again. Or name a map layer of the project as the area: \"vector_layer\" on fetch_terrain; land holdings are used by themselves when there are any.",
       "retry": "no"
     },
     "terrain_source_too_fine": {

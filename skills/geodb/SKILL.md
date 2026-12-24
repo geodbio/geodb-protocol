@@ -150,6 +150,9 @@ name.
 **2 · Validate.** Send the same body with `"dry_run": true`. Nothing is
 written and no `write_id` comes back, but every row gets exactly the outcome
 the write would. Fix your own rows, then send it with `"dry_run": false`.
+When the user says why, pass it on in their words: `"reason": "…",
+"reason_by": "user"` (your own reason: `"assistant"`). The record's
+history shows it.
 
 **3 · Identity.** Two mechanisms, for two different repeats:
 - `external_id` (per record, a string you choose): the same `external_id`

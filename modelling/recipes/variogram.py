@@ -57,10 +57,14 @@ parameters.json, at least: {"project": 123, "element": "Au"}.
 Conventions (state them with any numbers you carry over). X east, Y north, Z
 up, in the project local grid's unit. The orientation is the major axis's
 ``azimuth`` (degrees clockwise from grid north) and ``dip`` (degrees below
-horizontal); the semi-major axis is horizontal, 90 degrees clockwise of the
-major; the minor axis is perpendicular to both. That is the grade-shell
-recipe's ``anisotropy`` convention, so the fitted ``anisotropy`` feeds it as
-is. Each structure's ``ranges`` are [major, semi-major, minor]. Spherical
+horizontal), and ``plunge``: the turn of the semi-major and minor axes about
+the major axis, degrees, clockwise looking along it. At ``plunge`` 0 (the
+default) the semi-major axis is horizontal, 90 degrees clockwise of the
+major; the minor axis is perpendicular to both. A body that dips, with a long
+axis that is neither its strike nor its dip line, needs all three:
+``plane_angles`` gives them from the plane and the long axis in it. That is
+the grade-shell recipe's ``anisotropy`` convention (and the one geoDB draws
+ellipsoids in), so the fitted ``anisotropy`` feeds it as is. Each structure's ``ranges`` are [major, semi-major, minor]. Spherical
 ranges are the distance where the structure reaches its sill; exponential and
 Gaussian ranges are PRACTICAL ranges (95% of the sill: ``1 - exp(-k h / a)``
 and ``1 - exp(-(k h / a)^2)`` with gstlearn's own ``k``,
@@ -101,7 +105,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-RECIPE_VERSION = '1.2'
+RECIPE_VERSION = '1.3'
 
 DEFAULTS = {
     'project': None,            # the project id (required)
@@ -124,7 +128,8 @@ DEFAULTS = {
     'floor': 1e-3,              # added before a log
     'decluster_cell': None,     # the declustering cell in grid units; None = the size giving the lowest mean
     'azimuth': None,            # the major axis (degrees clockwise from grid north); None = scanned at "dip"
-    'dip': 0.0,                 # its plunge, degrees below horizontal
+    'dip': 0.0,                 # its tilt, degrees below horizontal
+    'plunge': 0.0,              # the turn of the other two axes about it, degrees, clockwise looking along it
     'scan_step': 15.0,          # the azimuth scan's step when azimuth is None
     'lag': None,                # the directional lag; None = the median distance to the nearest other hole
     'n_lags': 12,
@@ -182,13 +187,72 @@ LOG = []
 # --------------------------------------------------------------------------- #
 # The library: directions, pairs, experimental variograms                      #
 # --------------------------------------------------------------------------- #
-def axes(azimuth, dip):
+def axes(azimuth, dip, plunge=0.0):
     """``[major, semi, minor]`` unit vectors (rows) of an orientation, in the
     convention of the module docstring."""
     az, d = math.radians(float(azimuth)), math.radians(float(dip))
     u = np.array([math.sin(az) * math.cos(d), math.cos(az) * math.cos(d), -math.sin(d)])
     v = np.array([math.cos(az), -math.sin(az), 0.0])
+    if plunge:
+        t = math.radians(float(plunge))
+        v = math.cos(t) * v + math.sin(t) * np.cross(u, v)
     return np.vstack([u, v, np.cross(u, v)])
+
+
+def plane_angles(dip_direction, dip, *, pitch=None, axis_trend=None, axis_plunge=None):
+    """From geology to angles: ``(azimuth, dip, plunge)`` of the ellipse of a
+    body lying in a plane (``dip_direction`` and ``dip``, degrees, clockwise
+    from grid north and below horizontal) with its long axis along a line IN
+    that plane, given one of two ways:
+
+    * ``pitch``: degrees down from the plane's strike, 0 to 180, the strike
+      taken with the dip to its right (``dip_direction`` - 90);
+    * ``axis_plunge`` and ``axis_trend``: how steeply the axis plunges and
+      which way. The line is the one in the plane with exactly that plunge;
+      the trend picks which of the two (within 30 degrees, else the line is
+      not in the plane and this refuses).
+
+    The major axis is that line, the semi-major lies in the plane across it
+    and the minor crosses the body. The ``plunge`` returned is the turn about
+    the major axis, not the geological plunge of the long axis (that is the
+    ``dip`` returned)."""
+    by_trend = axis_trend is not None or axis_plunge is not None
+    if (pitch is None) != by_trend or (by_trend and (axis_trend is None or axis_plunge is None)):
+        raise ValueError('Give the long axis one way: "pitch", or "axis_plunge" and "axis_trend".')
+    a, d = math.radians(float(dip_direction)), math.radians(float(dip))
+    strike = np.array([-math.cos(a), math.sin(a), 0.0])
+    down = np.array([math.sin(a) * math.cos(d), math.cos(a) * math.cos(d), -math.sin(d)])
+    if by_trend:
+        t = math.radians(float(axis_trend))
+        toward = np.array([math.sin(t), math.cos(t)])
+        if abs(math.sin(d)) < 1e-9:                                 # a flat plane: any trend, no plunge
+            if abs(float(axis_plunge)) > 1e-6:
+                raise ValueError('A line in a flat plane does not plunge.')
+            line = np.array([toward[0], toward[1], 0.0])
+        else:
+            share = math.sin(math.radians(float(axis_plunge))) / math.sin(d)
+            if not 0.0 <= share <= 1.0 + 1e-9:
+                raise ValueError(f'No line in a plane dipping {dip:g} plunges {axis_plunge:g}.')
+            angle = math.asin(min(share, 1.0))
+            lines = [math.cos(k) * strike + math.sin(k) * down for k in (angle, math.pi - angle)]
+            line = max(lines, key=lambda c: float(c[:2] @ toward))
+            flat = float(np.linalg.norm(line[:2]))
+            if flat > 1e-9 and float(line[:2] @ toward) / flat < math.cos(math.radians(30.0)):
+                raise ValueError(f'The lines of that plane plunging {axis_plunge:g} trend '
+                                 + ' and '.join(f'{orientation(c)[0]:.0f}' for c in lines)
+                                 + f', not {axis_trend:g}: the long axis is not in the plane.')
+    else:
+        k = math.radians(float(pitch))
+        line = math.cos(k) * strike + math.sin(k) * down
+    major = line / np.linalg.norm(line)
+    tilt = math.degrees(math.asin(max(-1.0, min(1.0, -float(major[2])))))
+    azimuth = (math.degrees(math.atan2(major[0], major[1])) if math.hypot(major[0], major[1]) > 1e-9
+               else float(dip_direction)) % 360.0
+    frame = axes(azimuth, tilt)
+    across = np.cross(np.cross(strike, down), major)                # in the plane, across the long axis
+    turn = math.degrees(math.atan2(float(across @ frame[2]), float(across @ frame[1])))
+    turn = turn - 180.0 if turn > 90.0 + 1e-9 else turn + 180.0 if turn <= -90.0 + 1e-9 else turn    # no sign
+    return round(azimuth, 9) % 360.0, round(tilt, 9) + 0.0, round(turn, 9) + 0.0
 
 
 def orientation(vector):
@@ -565,8 +629,8 @@ def fit(variograms, *, frame, total_sill, models=('spherical',), min_pairs=30):
         'range_at_bound': at_bound, 'range_bounds': [math.exp(low_r), math.exp(high_r)]}
 
 
-def frame_variograms(points, values, holes, *, azimuth, dip=0.0, directional, downhole, max_fit_lag=None,
-                     downhole_weight=1.0, keep=200, pairs=None):
+def frame_variograms(points, values, holes, *, azimuth, dip=0.0, plunge=0.0, directional, downhole,
+                     max_fit_lag=None, downhole_weight=1.0, keep=200, pairs=None):
     """The four experimental variograms one orientation is fitted to: along
     its major, semi-major and minor axes (``directional``: ``lag``,
     ``n_lags`` and optionally ``lag_tolerance``, ``angle_tolerance``,
@@ -574,7 +638,7 @@ def frame_variograms(points, values, holes, *, azimuth, dip=0.0, directional, do
     built here) and down the holes (``downhole``: ``lag``, ``n_lags``),
     each carrying its ``name``, its own ``azimuth``/``dip`` and its
     ``max_fit_lag`` (a missing one = two thirds of its lags)."""
-    frame = axes(azimuth, dip)
+    frame = axes(azimuth, dip, plunge)
     limits = dict(max_fit_lag or {})
     if pairs is None:
         pairs = PairSet(points, values, reach=_reach(directional['lag'], directional['n_lags'],
@@ -594,19 +658,20 @@ def frame_variograms(points, values, holes, *, azimuth, dip=0.0, directional, do
     return out
 
 
-def fit_frame(points, values, holes, *, azimuth, dip=0.0, total_sill, models=('spherical',), directional,
-              downhole, max_fit_lag=None, downhole_weight=1.0, min_pairs=30, keep=200, pairs=None):
+def fit_frame(points, values, holes, *, azimuth, dip=0.0, plunge=0.0, total_sill, models=('spherical',),
+              directional, downhole, max_fit_lag=None, downhole_weight=1.0, min_pairs=30, keep=200, pairs=None):
     """:func:`frame_variograms` then :func:`fit`: the fitted model plus the
     experimental variograms (``variograms``) it was fitted to."""
-    sets = frame_variograms(points, values, holes, azimuth=azimuth, dip=dip, directional=directional,
-                            downhole=downhole, max_fit_lag=max_fit_lag, downhole_weight=downhole_weight, keep=keep,
+    sets = frame_variograms(points, values, holes, azimuth=azimuth, dip=dip, plunge=plunge,
+                            directional=directional, downhole=downhole, max_fit_lag=max_fit_lag, downhole_weight=downhole_weight, keep=keep,
                             pairs=pairs)
-    result = fit(sets, frame=axes(azimuth, dip), total_sill=total_sill, models=list(models), min_pairs=min_pairs)
+    result = fit(sets, frame=axes(azimuth, dip, plunge), total_sill=total_sill, models=list(models),
+                 min_pairs=min_pairs)
     return {**result, 'variograms': sets}
 
 
-def scan_azimuths(points, values, *, lag, n_lags, total_sill, step=15.0, dip=0.0, angle_tolerance=22.5,
-                  bandwidth=None, min_pairs=30, models=('spherical',), keep=100, pairs=None):
+def scan_azimuths(points, values, *, lag, n_lags, total_sill, step=15.0, dip=0.0, plunge=0.0,
+                  angle_tolerance=22.5, bandwidth=None, min_pairs=30, models=('spherical',), keep=100, pairs=None):
     """The major axis's azimuth from a fan, for a major axis plunging
     ``dip``: the experimental variograms along every azimuth in ``step``
     (plunging ``dip``) are computed ONCE, from one :class:`PairSet`, then for
@@ -625,25 +690,39 @@ def scan_azimuths(points, values, *, lag, n_lags, total_sill, step=15.0, dip=0.0
     full circle, nothing is swapped, and the azimuth comes back in 0 to 360
     (the direction the major axis plunges toward).
 
+    With a ``plunge`` (every candidate turned by it about its own major
+    axis), azimuth a and a + 180 are different bodies even at ``dip`` 0, so
+    the candidates go round the full circle and nothing is swapped; the fan
+    then also holds each candidate's semi-major direction, which is what
+    tells two such bodies apart.
+
     Returns ``{'azimuth', 'dip', 'fan': [{'azimuth', 'pairs'}], 'candidates':
-    [{'azimuth', 'cost', 'ranges'}]}``. A first look for the user to confirm,
+    [{'azimuth', 'cost', 'ranges'}]}`` (with a ``plunge``: that too, and each
+    fan direction's own ``dip``). A first look for the user to confirm,
     not a substitute for the geology (choosing the azimuth with the longest
     range fitted to each direction alone picks the wrong axis on noisy data)."""
     fan, sets = [], []
     if pairs is None:
         pairs = PairSet(points, values, reach=_reach(lag, n_lags))
-    horizontal = abs(float(dip)) < 1e-9
-    for azimuth in np.arange(0.0, 180.0 if horizontal else 360.0, float(step)):
-        item = experimental(points, values, azimuth=float(azimuth), dip=dip, lag=lag, n_lags=n_lags,
+    level, turned = abs(float(dip)) < 1e-9, abs(float(plunge)) > 1e-9
+    horizontal = level and not turned
+    directions = [(float(a), dip) for a in np.arange(0.0, 180.0 if level else 360.0, float(step))]
+    if turned:
+        for a in np.arange(0.0, 360.0, float(step)):
+            across = orientation(axes(float(a), dip, plunge)[1])
+            if across not in directions:
+                directions.append(across)
+    for azimuth, tilt in directions:
+        item = experimental(points, values, azimuth=azimuth, dip=tilt, lag=lag, n_lags=n_lags,
                             angle_tolerance=angle_tolerance, bandwidth=bandwidth, keep=keep, pairs=pairs)
         item.update({'max_fit_lag': 2.0 / 3.0 * n_lags * lag, 'weight': 1.0})
         sets.append(item)
-        fan.append({'azimuth': float(azimuth),
+        fan.append({'azimuth': azimuth, **({'dip': float(tilt)} if turned else {}),
                     'pairs': int(sum(r['pairs'] for r in item['lags'] if r['h'] <= item['max_fit_lag']))})
     candidates = []
     for azimuth in np.arange(0.0, 90.0 if horizontal else 360.0, float(step)):
         try:
-            result = fit(sets, frame=axes(float(azimuth), dip), total_sill=total_sill, models=list(models),
+            result = fit(sets, frame=axes(float(azimuth), dip, plunge), total_sill=total_sill, models=list(models),
                          min_pairs=min_pairs)
         except ValueError:
             continue
@@ -656,8 +735,8 @@ def scan_azimuths(points, values, *, lag, n_lags, total_sill, step=15.0, dip=0.0
         candidates.append({'azimuth': major, 'cost': result['cost'], 'ranges': list(ranges)})
     if not candidates:
         raise ValueError('No azimuth has three lags with enough pairs: set the azimuth by hand.')
-    return {'azimuth': min(candidates, key=lambda c: c['cost'])['azimuth'], 'dip': float(dip), 'fan': fan,
-            'candidates': candidates}
+    return {'azimuth': min(candidates, key=lambda c: c['cost'])['azimuth'], 'dip': float(dip),
+            **({'plunge': float(plunge)} if turned else {}), 'fan': fan, 'candidates': candidates}
 
 
 # --------------------------------------------------------------------------- #
@@ -1341,7 +1420,9 @@ def checks_for(result, sets, scan, variance, sill='declustered_variance', min_pa
     if scan is not None:
         checks.append({'name': 'orientation_from_the_fan', 'pass': True,
                        'detail': f'the major azimuth {scan["azimuth"]:g} fitted a fan of '
-                                 f'{len(scan["fan"])} directions plunging {scan["dip"]:g} best (fit cost by '
+                                 f'{len(scan["fan"])} directions '
+                                 + (f'(dip {scan["dip"]:g}, plunge {scan["plunge"]:g}) best' if 'plunge' in scan else
+                                    f'plunging {scan["dip"]:g} best') + f' (fit cost by '
                                  f'candidate: '
                                  + ', '.join(f'{c["azimuth"]:g}: {c["cost"]:.4g}' for c in scan['candidates'])
                                  + '); confirm it with the user'})
@@ -1371,7 +1452,7 @@ def disclosure(p, assumed, cell, mean, variance, n_composites, n_holes, scan, sa
                             f'{assumed["below_detection_no_limit"]} had no limit on file and took half the value)'
                             if p['bdl'] == 'half' else 'the reported value'),
         'assumptions': ['one stationary domain: one mean and one variogram throughout',
-                        'the orientation (azimuth, dip) is the data\'s'
+                        'the orientation (azimuth, dip' + (', plunge' if p['plunge'] else '') + ') is the data\'s'
                         + (' as scanned' if scan is not None else ' as given'),
                         f'several results for one sample: the {p["merge_strategy"]} is kept '
                         f'({assumed.get("merged", 0)} samples had more than one)',
@@ -1474,15 +1555,15 @@ def main(argv):
     if azimuth is None:
         scan = scan_azimuths(points, fitted_values, lag=lag, n_lags=int(p['n_lags']),
                              total_sill=total_sill if total_sill is not None else variance,
-                             step=float(p['scan_step']), dip=float(p['dip']),
+                             step=float(p['scan_step']), dip=float(p['dip']), plunge=float(p['plunge']),
                              angle_tolerance=directional['angle_tolerance'], bandwidth=directional['bandwidth'],
                              min_pairs=int(p['min_pairs']), models=list(p['models']), pairs=pairs)
         azimuth = scan['azimuth']
         say(f'scan: the longest range is along azimuth {azimuth:g}')
     sets = frame_variograms(points, fitted_values, holes, azimuth=azimuth, dip=float(p['dip']),
-                            directional=directional, downhole=downhole, max_fit_lag=p['max_fit_lag'],
+                            plunge=float(p['plunge']), directional=directional, downhole=downhole, max_fit_lag=p['max_fit_lag'],
                             downhole_weight=float(p['downhole_weight']), keep=int(p['keep']), pairs=pairs)
-    frame = axes(azimuth, float(p['dip']))
+    frame = axes(azimuth, float(p['dip']), float(p['plunge']))
     try:
         result = fit(sets, frame=frame, total_sill=total_sill, models=list(p['models']), min_pairs=int(p['min_pairs']))
     except ValueError as error:
@@ -1506,10 +1587,14 @@ def main(argv):
             item['note'] = ('pairs down each hole at their own 3D separation; azimuth 0 and dip 90 are placeholders '
                             'the contract needs, not a vertical direction')
     longest = max(structures, key=lambda s: s['sill'])
-    anisotropy = {'azimuth': _r(azimuth), 'dip': _r(p['dip']), 'ranges': longest['ranges'],
-                  'convention': 'major axis azimuth clockwise from grid north, dip below horizontal; semi-major '
-                                'horizontal 90 degrees clockwise of it; ranges [major, semi-major, minor] of the '
-                                'structure with the largest sill (the grade-shell recipe\'s anisotropy)'}
+    # The third angle is stated only when it is used: a run without one writes what it always wrote.
+    turned = {'plunge': _r(p['plunge'])} if float(p['plunge']) else {}
+    across = ('plunge the turn of the semi-major and minor axes about the major axis, clockwise looking along it'
+              if turned else 'semi-major horizontal 90 degrees clockwise of it')
+    anisotropy = {'azimuth': _r(azimuth), 'dip': _r(p['dip']), **turned, 'ranges': longest['ranges'],
+                  'convention': f'major axis azimuth clockwise from grid north, dip below horizontal; {across}; '
+                                'ranges [major, semi-major, minor] of the structure with the largest sill (the '
+                                'grade-shell recipe\'s anisotropy)'}
     domain = p['domain']['tag'] if isinstance(p['domain'], dict) else p['domain']
     experimental_rows = [{'name': s['name'], 'lags': [[_r(r['h'], 4), _r(r['gamma'], 6), r['pairs']]
                                                       for r in s['lags']]} for s in sets]

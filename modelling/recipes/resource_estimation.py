@@ -51,8 +51,10 @@ estimate is its Qualified or Competent Person's.
 
 Conventions. X east, Y north, Z up, in the project local grid's unit. A
 variogram ``anisotropy`` is ``azimuth`` (major axis, degrees clockwise from
-grid north) and ``dip`` (degrees below horizontal), ``ranges`` [major,
-semi-major, minor]: variogram.py's convention. gstlearn's rotation is angles
+grid north), ``dip`` (degrees below horizontal) and, when it is not 0,
+``plunge`` (the turn of the other two axes about the major one, clockwise
+looking along it), ``ranges`` [major, semi-major, minor]: variogram.py's
+convention, honoured by the model, the search and the numpy check alike. gstlearn's rotation is angles
 [counter-clockwise from east, plunge down, roll]: ``gst_angles`` converts, and
 the demo checks the two give the same covariance. Spherical ranges are where
 the sill is reached; exponential and Gaussian ranges are practical ranges
@@ -100,17 +102,26 @@ def gl():
     return gstlearn
 
 
-def gst_angles(azimuth, dip=0.0):
-    """variogram.py's (azimuth clockwise from north, dip below horizontal) as
-    gstlearn's rotation angles."""
-    return [90.0 - float(azimuth), float(dip), 0.0]
+def gst_angles(azimuth, dip=0.0, plunge=0.0):
+    """variogram.py's (azimuth clockwise from north, dip below horizontal,
+    plunge about the major axis) as gstlearn's rotation angles."""
+    return [90.0 - float(azimuth), float(dip), float(plunge)]
 
 
-def frame(azimuth, dip=0.0):
+def orientation_of(anisotropy):
+    """``(azimuth, dip, plunge)`` of a variogram's ``anisotropy``: the one
+    place they are read, so no step can leave the third angle out."""
+    return tuple(float(anisotropy.get(key) or 0.0) for key in ('azimuth', 'dip', 'plunge'))
+
+
+def frame(azimuth, dip=0.0, plunge=0.0):
     """``[major, semi, minor]`` unit vectors (rows): variogram.py's ``axes``."""
     az, d = math.radians(float(azimuth)), math.radians(float(dip))
     u = np.array([math.sin(az) * math.cos(d), math.cos(az) * math.cos(d), -math.sin(d)])
     v = np.array([math.cos(az), -math.sin(az), 0.0])
+    if plunge:
+        t = math.radians(float(plunge))
+        v = math.cos(t) * v + math.sin(t) * np.cross(u, v)
     return np.vstack([u, v, np.cross(u, v)])
 
 
@@ -119,7 +130,7 @@ def model_covariance(vectors, variogram):
     reference ``gst_model`` is checked against."""
     vectors = np.atleast_2d(np.asarray(vectors, dtype=np.float64))
     aniso = variogram.get('anisotropy') or {}
-    local = vectors @ frame(aniso.get('azimuth', 0.0), aniso.get('dip', 0.0)).T
+    local = vectors @ frame(*orientation_of(aniso)).T
     out = np.where(np.linalg.norm(vectors, axis=1) > 0, 0.0, float(variogram.get('nugget', 0.0)))
     for s in variogram['structures']:
         h = np.sqrt(((local / np.asarray(s['ranges'], dtype=np.float64)) ** 2).sum(axis=1))
@@ -133,13 +144,13 @@ def model_covariance(vectors, variogram):
 def gst_model(variogram, *, mean=None):
     """A gstlearn ``Model`` from a fitted variogram's parameters (``nugget``,
     ``structures`` each ``{'model', 'sill', 'ranges'}``, ``anisotropy``
-    ``{'azimuth', 'dip'}``). ``mean=None`` is ordinary kriging (an unknown
+    ``{'azimuth', 'dip'}`` and ``'plunge'``). ``mean=None`` is ordinary kriging (an unknown
     mean, one universality condition); a number is simple kriging with that
     known mean (for Gaussian values, 0)."""
     g = gl()
     kinds = {'spherical': g.ECov.SPHERICAL, 'exponential': g.ECov.EXPONENTIAL, 'gaussian': g.ECov.GAUSSIAN}
     aniso = variogram.get('anisotropy') or {}
-    angles = gst_angles(aniso.get('azimuth', 0.0), aniso.get('dip', 0.0))
+    angles = gst_angles(*orientation_of(aniso))
     model = None
     for s in variogram['structures']:
         if s['model'] not in kinds:
@@ -218,11 +229,12 @@ def search(variogram, plan, *, cross_validation=False):
     ranges = np.asarray(aniso.get('ranges') or max(variogram['structures'], key=lambda s: s['sill'])['ranges'],
                         dtype=np.float64)
     radius = float(plan['radius']) if plan.get('radius') else float(plan.get('radius_factor', 1.0)) * ranges[0]
+    azimuth, dip, plunge = orientation_of(aniso)
     nudge = SECTOR_NUDGE_DEGREES if int(plan.get('sectors', 1)) > 1 else 0.0
     return g.NeighMoving.create(bool(cross_validation), int(plan['max_samples']), radius, int(plan['min_samples']),
                                 int(plan.get('sectors', 1)), int(plan.get('max_per_sector') or plan['max_samples']),
                                 coeffs=[1.0, ranges[1] / ranges[0], ranges[2] / ranges[0]],
-                                angles=gst_angles(float(aniso.get('azimuth', 0.0)) + nudge, aniso.get('dip', 0.0)))
+                                angles=gst_angles(azimuth + nudge, dip, plunge))
 
 
 def samples_used(dbin, target, model, neigh, *, tag='USED', nearest=False):
