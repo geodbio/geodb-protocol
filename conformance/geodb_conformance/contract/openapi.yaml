@@ -2259,7 +2259,7 @@ paths:
       description: |-
         Every claim block on the project as its members see it on the web: `stage` on the proposed → approved → processing → staked → filed ladder (`stage_label`, `stage_note`), claim counts, package checklist progress, included access (`access_expires_at`), and the block's invoice (`invoice_state`, `invoice_label`, `invoice` = number, `amount_due` as a decimal string, the Stripe-hosted `pay_url`; `billed_elsewhere` when someone else pays). `company_invoices` = the company's open invoices. The money (the company's invoices; a block's number, amount and pay link) is the company's billing people's and the block's buyer's: for anyone else `invoice` is null while `invoice_state` stays, and `company_invoices` is null with a `money_note`.
 
-        On a block YOU placed, `buyer_order` adds that order's own page: phone, notes, `amount_cents`, `price_per_claim_cents`, the work package. A person's key only (a vendor key is refused).
+        On a block YOU placed, `buyer_order` adds that order's own page: phone, notes, `amount_cents`, `price_per_claim_cents`, the work package. A completed block with a finished file has `work_package` for every reader: `filename`, `state` (`ready`, `held`, `being_checked`), `message` and the `page_url` to open it. A person's key only (a vendor key is refused).
       summary: 'The claim blocks of a project: stage, claim counts and invoice'
       parameters:
       - in: query
@@ -5108,9 +5108,10 @@ paths:
           type: string
         description: 'A page or page range of the extracted text, e.g. `1-5`; the
           answer carries `text` {pages, page_count, next_pages, note}. A page says
-          how it was written when known (`method`: pdf, ocr or client_transcription;
-          a transcription adds `version`, `written_at`, `written_via`, `written_by_role`,
-          `checked`).'
+          how it was written when known (`method`: pdf, ocr, client_transcription,
+          or web_page: the text of a saved web page, one page, with the text the page
+          hides marked; a transcription adds `version`, `written_at`, `written_via`,
+          `written_by_role`, `checked`).'
       tags:
       - Documents
       security:
@@ -29433,8 +29434,8 @@ components:
         document:
           type: string
           format: binary
-          description: The file (PDF, Word, Excel, CSV, text, images and the other
-            document types).
+          description: The file (PDF, Word, Excel, CSV, text, images, a saved web
+            page (.html), and the other document types).
         category:
           type: string
           minLength: 1

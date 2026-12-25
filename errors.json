@@ -1105,6 +1105,12 @@
       "remedy": "Ask a project manager or the company owner to make the change, or to give the user settings access on that project.",
       "retry": "no"
     },
+    "project_tier_company_closed": {
+      "http": 409,
+      "meaning": "(the whole call) The owner of this company closed it, so its data cannot be read or changed. Nothing was written, and nothing was deleted.",
+      "remedy": "Tell the person: the company owner can see how to bring it back on their geoDB account page.",
+      "retry": "maybe"
+    },
     "project_tier_required": {
       "http": 409,
       "meaning": "(per row) The project's plan does not take this write: on Field, a hole or interval over 100 ft of hole length needs Drilling. The detail names the hole, its length and the monthly price. Nothing in this row was written.",
@@ -1777,6 +1783,11 @@
       "remedy": "Nothing to redo: use the existing document. A re-run of the same file is always answered this way. A different version uploads normally; to keep two copies of identical content, give the second one a different file name.",
       "retry": "no"
     },
+    "document_not_on_package": {
+      "meaning": "The document was stored and is on the claim, but not on the claim's claim package: a web page (.html) cannot be on one.",
+      "remedy": "Tell the user. If the package needs it, ask them for it as a PDF and upload that.",
+      "retry": "no"
+    },
     "document_same_content": {
       "meaning": "The document was stored as a new document, but this project already holds a live document with exactly the same content under another file name (`same_content_as`: its id).",
       "remedy": "Tell the user. If it is the same file, the new copy can go to the Trash (retract it); if both names are wanted, nothing to do.",
@@ -1970,6 +1981,11 @@
     "records_in_trash_acknowledged": {
       "meaning": "(write-level warning) Rows share their identifying fields with records in the Trash, and the write carried the \"new_records_beside_trash\" acknowledgement: each row creates a new record beside the trashed one, which stays in the Trash. \"rows\" counts them.",
       "remedy": "Tell the user how many rows this is. Nothing is restored; to bring a trashed record back instead, leave the acknowledgement out to see each one named.",
+      "retry": "no"
+    },
+    "report_not_saved": {
+      "meaning": "The claims were recorded, but their block integrity report could not be made, so there is no report document.",
+      "remedy": "Tell the user the claims are saved and the report is not. Nothing to redo on the claims.",
       "retry": "no"
     },
     "rerun_kept": {

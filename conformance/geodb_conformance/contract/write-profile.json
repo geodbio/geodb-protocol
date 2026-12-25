@@ -1524,6 +1524,11 @@
       "remedy": "Nothing to redo: use the existing document. A re-run of the same file is always answered this way. A different version uploads normally; to keep two copies of identical content, give the second one a different file name.",
       "retry": "no"
     },
+    "document_not_on_package": {
+      "meaning": "The document was stored and is on the claim, but not on the claim's claim package: a web page (.html) cannot be on one.",
+      "remedy": "Tell the user. If the package needs it, ask them for it as a PDF and upload that.",
+      "retry": "no"
+    },
     "document_same_content": {
       "meaning": "The document was stored as a new document, but this project already holds a live document with exactly the same content under another file name (`same_content_as`: its id).",
       "remedy": "Tell the user. If it is the same file, the new copy can go to the Trash (retract it); if both names are wanted, nothing to do.",
@@ -1717,6 +1722,11 @@
     "records_in_trash_acknowledged": {
       "meaning": "(write-level warning) Rows share their identifying fields with records in the Trash, and the write carried the \"new_records_beside_trash\" acknowledgement: each row creates a new record beside the trashed one, which stays in the Trash. \"rows\" counts them.",
       "remedy": "Tell the user how many rows this is. Nothing is restored; to bring a trashed record back instead, leave the acknowledgement out to see each one named.",
+      "retry": "no"
+    },
+    "report_not_saved": {
+      "meaning": "The claims were recorded, but their block integrity report could not be made, so there is no report document.",
+      "remedy": "Tell the user the claims are saved and the report is not. Nothing to redo on the claims.",
       "retry": "no"
     },
     "rerun_kept": {
