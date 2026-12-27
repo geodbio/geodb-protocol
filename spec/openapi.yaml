@@ -42342,6 +42342,12 @@ components:
           type: string
           readOnly: true
           nullable: true
+        field_line:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: The uuid of the line drawn on the phone this photo is of.
         date_created:
           type: string
           format: date
@@ -42369,6 +42375,7 @@ components:
       required:
       - category
       - date_created
+      - field_line
       - file_size
       - geometry
       - id
