@@ -4,7 +4,7 @@
 # dependencies = [
 #     "numpy==2.2.5",
 #     "scipy==1.16.2",
-#     "pyarrow==24.0.0",
+#     "pyarrow==26.0.1",
 # ]
 # ///
 """Reference helper: a fitted 3D variogram of drill composites, filed as a

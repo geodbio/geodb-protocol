@@ -1,5 +1,19 @@
 # Changelog
 
+## Regenerated 2026-12-31 from deployed geoDB `068b63aac` (release #143): stopped queries, how a certified value is matched (`protocol_version` unchanged)
+
+Regenerated with prod's flags and `--publish-write-profile`. ADDITIVE: no route, field or code was removed and the
+client pin is unchanged, so no client release goes with it.
+
+- **New refusal `query_stopped`** (503, retry no): the request asked the database for more than one statement may
+  take. Ask for less at a time; after a write, read back what was saved first.
+- **Guide (QAQC):** a certified value is matched by its analytical method's digestion and finish or, where that
+  records none, by the digestion and finish set on the certified value itself.
+- **`left_out`** (text) can come back beside `undone_by_model` in an undo answer.
+- **Recipes** pin pyarrow 26.0.1 (CVE-2026-111497 in earlier versions). Update an environment built from the old pin.
+- **Conformance suite:** the mock server's collars carry `location_method` and `location_accuracy_m`, required since
+  the 2026-12-24 regeneration; without them `schema.every_row_validates` failed against the suite's own mock.
+
 ## Regenerated 2026-12-17 from deployed geoDB `81a5333f5` (release #116): support access record, document text layers, mine-grid elevations, two guide topics (`protocol_version` unchanged)
 
 Regenerated with prod's flags (MCP + READS + WRITES on, MCP_STAFF_ONLY off) and `--publish-write-profile`.

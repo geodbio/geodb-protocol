@@ -293,6 +293,9 @@ def _make_collars(count=4):
             'epsg': NATIVE_EPSG,
             'elevation': elevation,
             'elevation_source': 'unknown',
+            # Nothing recorded about how the hole was located: both present, both null.
+            'location_method': None,
+            'location_accuracy_m': None,
             'length_units': 'Meters',
             'xy_units': 'meters',
             'crs_easting': round(lon, 7),

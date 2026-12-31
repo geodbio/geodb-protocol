@@ -1165,6 +1165,12 @@
       "remedy": "Add \"qc_mapping\" to the request \u2014 per certificate: \"markers\" (marker, kind STD / BLK / DUP, runs, parent), \"dropped_rows\" (each with why), \"qc_policy\" (replace | append) \u2014 dry run it, show the user the read its before_writing states, then send the write with the \"confirm\" it returns.",
       "retry": "no"
     },
+    "query_stopped": {
+      "http": 503,
+      "meaning": "The request asked the database for more than it could finish in the time one statement may take, so it was stopped and rolled back.",
+      "remedy": "Do not send it again unchanged: it will be stopped again. Ask for less at a time (one project, one hole or one certificate, a filter, a smaller `limit`), or do it in parts. After a write, read back what was saved first.",
+      "retry": "no"
+    },
     "recent_filings_need_field_project": {
       "http": 403,
       "meaning": "The statewide recent-filings read is part of a company that pays for geoDB (its free month does not count) and holds at least one Field or Drilling project; the company of the project this read names does not.",

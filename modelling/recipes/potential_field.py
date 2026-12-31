@@ -5,7 +5,7 @@
 #     "numpy==2.2.5",
 #     "scipy==1.16.2",
 #     "scikit-image==0.25.2",
-#     "pyarrow==24.0.0",
+#     "pyarrow==26.0.1",
 #     "gstlearn==1.11.1",
 # ]
 # ///

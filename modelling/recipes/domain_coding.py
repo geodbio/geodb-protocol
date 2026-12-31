@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #     "numpy==2.2.5",
-#     "pyarrow==24.0.0",
+#     "pyarrow==26.0.1",
 # ]
 # ///
 """Reference helper: tag drill samples or logged intervals by 3D geometry

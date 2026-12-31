@@ -398,7 +398,9 @@ written, the checkbox stays the user's, and the result lists every skipped
   configuration honestly reported — not clean blanks
   (`qaqc_blank_thresholds`).
 - **Rows and statistics.** Certified values are method-matched (digestion +
-  finish fingerprint); the detection limit is resolved onto standard, blank
+  finish fingerprint): the certified value's analytical method's, or, where
+  that records none, the digestion and finish set on the certified value
+  itself. The detection limit is resolved onto standard, blank
   AND duplicate rows (duplicates carry both sides' limits and are judged
   against the coarser one). Blank and duplicate rows are born JUDGED, so no
   downstream consumer can invent a second verdict. RPD/HARD math; the BDL

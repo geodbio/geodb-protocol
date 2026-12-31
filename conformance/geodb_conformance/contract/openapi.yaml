@@ -45110,6 +45110,8 @@ components:
         undone_by_model:
           type: object
           additionalProperties: {}
+        left_out:
+          type: string
         stopped:
           type: object
           additionalProperties: {}
