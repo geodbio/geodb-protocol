@@ -398,7 +398,8 @@ in that record's own project, and to a company's `Standard` (a CRM's
 certificate or datapack) or `ScheduleOfFees` from any project of that company
 when the person may edit that record (every reader of the record then sees
 the file). A project file —
-raster, DEM, geophysics grid, GeoPackage, archive, 3D mesh (.glb), up to 250 MB —
+raster, DEM, geophysics grid, GeoPackage, archive, 3D mesh (.glb, any shape), up to 250 MB, or
+a block-model file (.csv, .parquet, .omf) up to 5 GB —
 goes in blocks straight to STORAGE (`describe/ProjectFile/`;
 `upload_project_file`): a sandbox that may reach only the API host cannot send
 it — run it from the user's machine, allow the storage host, or have the user
@@ -434,7 +435,10 @@ together as ONE dataset, not written as many batches: upload one CSV per record
 type as a document, POST `records/` with `"model": "Dataset"` and `"dry_run":
 true` naming them (`describe/Dataset/` is the contract; geodb-client 0.3.5+
 `validate_dataset`), show the user the answer, then send its `write` body after
-their yes: one Undo covers the whole dataset. Never rebuild the project locally
+their yes: one Undo covers the whole dataset. A member (or the request) with
+`intent` `update` changes only the columns its file carries on many existing
+records under that one Undo (`update_models` in the contract; name each row by
+`id`). Never rebuild the project locally
 to check a load; the dry run is the authority. The guide topic
 `working-efficiently` walks through a lab-certificate load.
 

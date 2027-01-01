@@ -101,6 +101,7 @@
         "grade_shell",
         "surface",
         "solid",
+        "survey_or_design",
         "block_model",
         "composite",
         "decluster",
@@ -112,7 +113,7 @@
         "validation",
         "estimate_report"
       ],
-      "description": "What the run made. A mesh layer (model MeshLayer) takes grade_shell, surface or solid. A block model (model BlockModel) takes block_model (an estimate). A model run that draws nothing (model ModelRun) takes a resource-workflow step (composite, decluster, top_cut, domain, anisotropy_field, neighbourhood), variogram, validation or estimate_report."
+      "description": "What the run made. A mesh layer (model MeshLayer) takes grade_shell, surface or solid (computed from data), or survey_or_design (any shape drawn from a survey, plans, a design or an existing file: underground workings, a pit, infrastructure, a scan). A block model (model BlockModel) takes block_model (an estimate). A model run that draws nothing (model ModelRun) takes a resource-workflow step (composite, decluster, top_cut, domain, anisotropy_field, neighbourhood), variogram, validation or estimate_report."
     },
     "title": {
       "type": "string",
@@ -239,7 +240,7 @@
     },
     "disclosure": {
       "type": "object",
-      "description": "What the maker states about the method, laid out later in the model run report exactly as written. Required for a variogram, a validation and an estimate report; on a mesh kind a missing field is a warning. Write \"none applied\" where a step was not taken. geoDB checks that the fields are present, never what they say.",
+      "description": "What the maker states about the method, laid out later in the model run report exactly as written. Required for a variogram, a validation and an estimate report; on a mesh kind a missing field is a warning. Write \"none applied\" where a step was not taken. A survey_or_design states source, source_frame, tie_in, dimensions, assumptions and limitations, and none of the sampling fields. geoDB checks that the fields are present, never what they say.",
       "properties": {
         "domain": {
           "type": "string",
@@ -306,6 +307,30 @@
             "maxLength": 2000
           },
           "description": "Each limitation, one sentence each."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Survey or design: what it was drawn from (the survey, plans, design or file, with dates and scale where known)."
+        },
+        "source_frame": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Survey or design: the grid, elevation datum and length units of the source, and who confirmed them."
+        },
+        "tie_in": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Survey or design: how the source was placed in the project's grid (the common points used) and the misfit left at them."
+        },
+        "dimensions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Survey or design: which widths, heights and profiles were measured and which were assumed."
         },
         "how_fitted": {
           "type": "string",
@@ -453,7 +478,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 4000,
-      "description": "What the result is not. Always present, for example \"An interpolated surface for visualisation, not a mineral resource estimate.\""
+      "description": "What the result is not. Always present, for example \"An interpolated surface for visualisation, not a mineral resource estimate.\"; for a survey_or_design, how far its position can be trusted."
     },
     "results": {
       "type": "object",
@@ -890,7 +915,8 @@
         "enum": [
           "grade_shell",
           "surface",
-          "solid"
+          "solid",
+          "survey_or_design"
         ]
       }
     },

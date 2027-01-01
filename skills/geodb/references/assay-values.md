@@ -1,6 +1,6 @@
 # Assay values: below detection, over range, and laboratory statuses
 
-How a below-detection result is stored (the `-1` sentinel) and why it is never a grade, where detection limits live, what over-range values and lab statuses mean, when a substitute has already been applied, and how to spot a unit error.
+How a below-detection result is stored (the `-1` sentinel) and why it is never a grade, where detection limits live, what over-range values and lab statuses mean, when a substitute has already been applied, how to spot a unit error, and why trace results are stored in ppm rather than percent.
 
 ### Below detection is a state, not a number
 
@@ -100,6 +100,35 @@ Never rescale, relabel or drop the values yourself, and never compute a
 statistic over the suspect rows as if they were right. The fix belongs to
 the user (correct the method's unit, or re-import), because a unit corrected
 in one answer is still wrong in every export and every other reader.
+
+### Trace results belong in ppm, not percent
+
+geoDB keeps an assay value to 4 decimals. A trace result the laboratory
+reports in percent loses digits there: 0.00479 % is stored as 0.0048, and
+0.00012 % as 0.0001. In ppm the digits stay: percent times 10 000, so
+0.00479 % is 47.9 ppm. Ore-grade percent results stay in percent.
+
+A unit belongs to the method and element, never to one value: each method
+holds one unit per element, and every value under that pair is read in it. A
+row that states another unit is refused, never converted; a row that states
+none is taken to be in the method's unit. So, before loading:
+
+1. **Read the method's units** for those elements. Already in ppm: convert
+   the results (times 10 000) and load them.
+2. **Not in geoDB yet, or in percent with no results stored in any project:**
+   tell the user the certificate says percent, that ppm is an exact
+   conversion which keeps the digits, and get their yes before changing a unit the certificate
+   states. Then set the element to ppm on the method first, with its
+   detection and upper limits converted too, and load the converted results.
+   A below-detection result converts by its limit (`<0.001` % is `<10` ppm);
+   a `-1` is a flag and is never multiplied.
+3. **In percent with results stored:** never change that unit to fit the new
+   results. It converts nothing, so every stored result would read 10 000
+   times too low. Ask the user: keep percent and accept the rounding, or
+   load these results under a separate method that reports the element in ppm.
+
+Never mix units under one method and element. Merged tables and exports can
+show either unit whichever one is stored.
 
 ### Correcting stored values
 

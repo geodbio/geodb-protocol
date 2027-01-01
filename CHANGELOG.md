@@ -1,5 +1,18 @@
 # Changelog
 
+## Regenerated 2027-01-01 from deployed geoDB `4758d6edd` (release #144): archaeology, block models up to 5 GB, sources on more records (`protocol_version` unchanged)
+
+Regenerated with prod's flags and `--publish-write-profile`. No route or code was removed.
+
+- **Archaeology** (`GET /api/v2/archaeology/`, and its writes): only through a key that acts as a person, within that
+  person's permissions. Organisation, vendor and support keys are refused, and photographs of archaeology sites are left
+  out of the photo reads for them.
+- **Block-model files** (`.csv`, `.parquet`, `.omf`) up to 5 GB upload in blocks straight to storage.
+- **Sources** on drill samples and certificates (a certificate's can name a page range), project files and map layers.
+- **Datasets** take updates of existing records, and a claim block (claims, package, stakes), with one undo.
+- **New run kind `survey_or_design`** for a mesh drawn from a survey, plans or a file, with its own disclosure fields.
+- **Two new per-row warnings:** `column_label_overridden` and `method_named`.
+
 ## Regenerated 2026-12-31 from deployed geoDB `068b63aac` (release #143): stopped queries, how a certified value is matched (`protocol_version` unchanged)
 
 Regenerated with prod's flags and `--publish-write-profile`. ADDITIVE: no route, field or code was removed and the

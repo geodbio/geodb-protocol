@@ -281,6 +281,13 @@
     "project_id": {
       "type": "integer",
       "description": "The project this record is in (a credential may read several; GET /api/v2/grant-context/ names them)."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Which pages of which document this record was taken from: the rows of `source-references/`. Sent on this one-record read only, never on a list row."
     }
   },
   "required": [

@@ -278,7 +278,7 @@
     "batch_too_large": {
       "http": 400,
       "meaning": "More records than one request may carry (the limit is in `offending.limit`).",
-      "remedy": "Split the records into batches of at most the limit and send each batch as its own request.",
+      "remedy": "Split the records into batches of at most the limit and send each batch as its own request (each has its own undo), or send them as one Dataset (records/describe/Dataset/: create, upsert or update), which has one undo.",
       "retry": "no"
     },
     "billing_permission_required": {
@@ -1494,6 +1494,11 @@
       "remedy": "Check with the user that the stake is in the right group's package; if the claim belongs to the group, add it to the package on the web.",
       "retry": "no"
     },
+    "column_label_overridden": {
+      "meaning": "(per-row warning) A custom column's label was set, but the column configuration of the same record type gives that column its own \"display_name\", and that one is what grids, exports and ODBC show. The write stands as sent. `detail` names both labels and the configuration.",
+      "remedy": "Tell the user. To show the new label, update that ColumnConfiguration: the column's entry with \"display_name\" set to the new label, or to null for the column's own label.",
+      "retry": "no"
+    },
     "crs_implausible": {
       "meaning": "(per-row warning) The coordinates look like degrees but the epsg is a projected system, and the writer acknowledged it (\"acknowledge\": [\"crs_implausible\"]). Stored exactly as sent; reads mark the row with the same code in `data_warnings`.",
       "remedy": "Check the epsg with the user; if it was wrong, resend the row with the right one (intent \"upsert\").",
@@ -1646,7 +1651,7 @@
     },
     "mesh_outside_project": {
       "meaning": "(per-row warning) The mesh's own bounding box sits wholly outside the area the project's drill collars cover in the local grid (with a margin of 500 m or half the drilling's span, whichever is larger), or far from the collars. The layer was made as sent, and the 3D view's Scene list says so on its row.",
-      "remedy": "Check the frame: vertices belong in the project's LOCAL GRID (projects/<id>/coordinate-system/: subtract the origin, apply the rotation), not in map coordinates. If it is wrong, fix the mesh, upload it and update the layer to draw the new file; if the model really sits there, tell the user it is far from the drilling.",
+      "remedy": "Check the frame: vertices belong in the project's LOCAL GRID (projects/<id>/coordinate-system/: subtract the origin, apply the rotation), not in map coordinates. If it is wrong, fix the mesh, upload it and update the layer to draw the new file; if the model really sits there (workings away from the drilling can), tell the user it is far from the drilling.",
       "retry": "no"
     },
     "mesh_placement_unchecked": {
@@ -1677,6 +1682,11 @@
     "method_detection_limit_missing": {
       "meaning": "(batch warning) These (method, element) pairs have no detection limit on their method, so a below-detection result keeps no limit at all.",
       "remedy": "If the lab reported detection limits, write them on the method first (model \"Method\", intent \"upsert\", with detection_limit and units), then the results. A method is shared by the whole company: a key that does not reach every project of it is refused out_of_scope, and then the user sets the limit on the web. Tell the user which pairs have none.",
+      "retry": "no"
+    },
+    "method_named": {
+      "meaning": "(per-row warning) The certified value was stored without a method and the update named one: the method was set on that value, no second value was added. The detail names the standard, the element and the method.",
+      "remedy": "Nothing is refused. Tell the user which method the value now carries; standards are judged against it.",
       "retry": "no"
     },
     "mineral_percentage_not_stored": {
@@ -1735,7 +1745,7 @@
       "retry": "no"
     },
     "run_disclosure_incomplete": {
-      "meaning": "(per-row warning) The manifest of the run filed with a mesh layer has no `disclosure`, or one that leaves fields out (`detail` names them: domain, sample population, compositing, capping, metal removed, declustering, transform, below-detection treatment, assumptions, limitations; for a grade shell also the cutoff, who confirmed it, the interpolant and where its range and anisotropy came from). The layer was made as sent; the model run report prints \"not stated\" for each.",
+      "meaning": "(per-row warning) The manifest of the run filed with a mesh layer has no `disclosure`, or one that leaves fields out (`detail` names them: domain, sample population, compositing, capping, metal removed, declustering, transform, below-detection treatment, assumptions, limitations; for a grade shell also the cutoff, who confirmed it, the interpolant and where its range and anisotropy came from; for a survey_or_design instead: source, source_frame, tie_in, dimensions, assumptions, limitations). The layer was made as sent; the model run report prints \"not stated\" for each.",
       "remedy": "State each missing field in the manifest's `disclosure` as it was done (\"none applied\" is an answer), then file the run again with an update of the layer. Ask the user for anything you do not know (who confirmed the cutoff); never invent it.",
       "retry": "no"
     },
@@ -1826,7 +1836,7 @@
     },
     "value_rounded": {
       "meaning": "(per-row warning) The value has more decimal places than the database keeps; it is stored rounded. The detail names the value sent and the value stored.",
-      "remedy": "Nothing is refused. Tell the user the value is stored rounded; if the extra precision matters, it is lost here.",
+      "remedy": "Nothing is refused. Tell the user the value is stored rounded. A trace result in percent keeps its digits in ppm: guide topic \"assay-values\", section \"trace-units\", before the write.",
       "retry": "no"
     },
     "value_unit_impossible": {

@@ -1,12 +1,15 @@
 # 3D meshes: build one in your own sandbox and draw it in the project's 3D
 
-Needs a code sandbox that can call the API. Pull the samples, build a mesh (a grade shell, a surface) as you judge best, honouring the geologist's constraints, write it in the project's local grid as one .glb, check it, upload it as a project file and attach it as a MeshLayer; draw a block model (one row per block, CSV or Parquet) as a BlockModel; file variograms, validations and estimate reports as a ModelRun; every run is kept with its recipe, a pinned environment and its input snapshot so it can be audited and made again; none of it is a resource estimate.
+Needs a code sandbox that can call the API. ANY triangle mesh can be drawn in a project's 3D: underground workings, a pit design, infrastructure or a scan, built from a survey, plans or an existing file; or a grade shell, surface or solid computed from the samples, honouring the geologist's constraints. Write it in the project's local grid as one .glb, check it, upload it as a project file and attach it as a MeshLayer; draw a block model (one row per block, CSV or Parquet) as a BlockModel; file variograms, validations and estimate reports as a ModelRun; every run is kept with its recipe, a pinned environment and its input snapshot so it can be audited and made again; none of it is a resource estimate.
 
 ### Making the mesh
 
 This needs a code sandbox that can call the API (`session_key`); without one,
 say so. geoDB computes nothing here: you build the mesh, geoDB keeps it, draws
-it in the project's 3D, and can undo it.
+it in the project's 3D, and can undo it. Any triangle mesh is taken. For
+underground workings, a pit, infrastructure, a scan or a file the user has,
+follow "Workings, pits and other shapes" and take only steps 4 and 5 from
+here; the steps below are for a shape computed from the project's samples.
 
 **Asked how sure a model is** (where the faults could put each unit, a range,
 P10 / P50 / P90): that is an ensemble, `recipes/ensemble.py` ("Choosing the
@@ -103,6 +106,67 @@ yes (`run_environment_unpinned`); the recipe stops before uploading anything.
    Never lower the cutoff, shorten the range or cut the smoothing only to
    raise the share: that draws a bubble round each isolated composite. The
    user decides whether it is fit for their use.
+
+### Workings, pits and other shapes drawn from a survey, plans or a file
+
+Any triangle mesh is taken: underground workings (drives, declines, raises,
+shafts, stopes), a pit or dump design, buildings and pipes, a scan, a model
+from other software. Nothing here is computed from samples: ask for no
+cutoff, sample population or logging set, and say nothing about a resource.
+Steps 4 and 5 of "Making the mesh" (the frame, the file) still hold.
+
+1. **Ask what they have, and only what you cannot read from it:** survey
+   points or strings, level plans, a design, or a mesh or drawing file; the
+   grid, elevation datum and units it is in; the width, height and profile of
+   each opening; and whether surveyed points are on the floor, the back
+   (roof) or the centre. A size nobody knows is an assumption the user
+   agrees to, never a silent default.
+2. **Tie the source to the project's grid.** Old plans often use a local mine
+   grid and a mine elevation datum (a constant added so levels read
+   positive). Never guess either. A stated coordinate system: transform it.
+   Otherwise fit a shift, a rotation and, only if the user agrees, a scale on
+   points known in both (shaft collars, portals, survey stations, holes that
+   cut a working): two fix the plan position but leave nothing to check it
+   by, so ask for three or more, and one known elevation. Report the misfit
+   at each point. With no common point, say it cannot be placed and stop.
+3. **Build the shape:**
+   - *Centreline or survey string:* sweep the profile along it, kept upright
+     (a shaft or raise needs its own orientation: "up" is undefined on a
+     vertical line), mitred at bends, capped at the ends. Shift it by half
+     the height when the points are on the floor or the back.
+   - *Level plans:* outlines extruded from the floor elevation to the back.
+   - *Stopes:* the surveyed solid, or outlines joined between levels.
+   - *An existing file* (DXF, OBJ, STL, PLY): convert it to `.glb` and keep
+     its shape. A DXF may hold only lines: they need a profile, as above. The
+     user can also draw a surface of an OMF file themselves on the web.
+   - *A scan:* simplify it under the limits and say by how much; an image
+     texture is not taken, so use vertex colours.
+   Tubes that cross may simply overlap for display; then state no volume,
+   because the crossings count twice. Make the material double-sided, so an
+   opening shows from inside.
+4. **One layer per thing people will switch on and off** (each level, the
+   stopes, the shafts, as built and planned apart), named as the mine names
+   them; up to 20 in one request.
+5. **Check, and report each:** every source point lies on or in its opening
+   within a stated distance; each level sits at its elevation; bounds and
+   length match the source; the file is under the limits above. Compare with
+   the drilling: a hole that crosses an opening should show a void or lost
+   core there; name each one that does not. A warning
+   here compares the mesh with the drilling: `mesh_outside_project` or
+   `mesh_elevation_mismatch` can be right for workings away from the holes,
+   so check the tie-in again, then tell the user.
+6. **Draw it** ("Drawing it in the project's 3D"): their yes is to the
+   source, the tie-in and the assumed sizes. File the run with `kind`
+   `survey_or_design`; its `disclosure` is `source`, `source_frame`,
+   `tie_in`, `dimensions`, `assumptions` and `limitations`, nothing about
+   samples. List each source file in `inputs` (`what` names it, `fingerprint`
+   is the SHA-256 of the file) and keep it as a project file if the user
+   agrees. A finished mesh you only passed on has no recipe: attach it
+   without a run, say in `method` where it came from, and
+   `mesh_without_run` is expected.
+7. **Always say** how far the position can be trusted (surveyed, or read off
+   a plan, and the misfit), and that it is a picture for planning and
+   discussion, not a survey to mine or drill by near old workings.
 
 ### Installing and solving at scale
 
@@ -266,15 +330,16 @@ limits.
    `records/describe/MeshLayer/` is the contract). Run its dry run first and
    read it (triangles, bounds, warnings).
    **One yes covers both steps:** once the user asked to see it in 3D and
-   confirmed the cutoff, upload and attach in one go. Nothing is uploaded
+   confirmed the cutoff (a shape from a survey, plans or a file: the source,
+   the tie-in and the assumed sizes), upload and attach in one go. Nothing is uploaded
    before that yes. Ask again only if a check failed or the dry run returned
    a warning.
 3. **Then tell the user plainly** what you did: what you built, from which
    data, cutoff and method, and what each check found; hand them the
    answer's `url`, which opens the project's 3D with the mesh shown. To make
-   it part of a named view others open, save a view (topic `views`). Always
-   say: an interpolated surface for visualisation, not a mineral resource
-   estimate. Undo takes it back.
+   it part of a named view others open, save a view (topic `views`). Of
+   a shape computed from samples always say: an interpolated surface for
+   visualisation, not a mineral resource estimate. Undo takes it back.
 4. **A new version** is an `update` of the layer (`id`) naming the new file
    in `project_file`, with its `run`, never a second layer (a `create` whose
    run `replaces` the layer is that same update). The layer keeps its id, so
@@ -344,7 +409,8 @@ the warning `mesh_without_run`.
    instead of the API, needs no key, and refuses to build when a file does
    not give the recorded fingerprint, so anyone can re-run it offline.
 2. **The manifest is the record:** `manifest_version` 1; `kind`
-   (`grade_shell`, `surface` or `solid`); `title`; `made_by` (your own name
+   (`grade_shell`, `surface` or `solid`; `survey_or_design` for a shape drawn
+   from a survey, plans, a design or a file); `title`; `made_by` (your own name
    and version); `replaces`; `inputs` (each pull: `what`, `read`, `filters`,
    `fields`, `rows`, `fingerprint`, `pulled_at`); `parameters`;
    `recipe` (`file`, `sha256`, `entry`); `environment` (interpreter and
@@ -354,7 +420,9 @@ the warning `mesh_without_run`.
    and the `.glb`'s `sha256`, plus the snapshot files of step 5);
    `checks` (each check of "Making the mesh" step 6 with `pass` true or
    false and its numbers in `detail`: a failed check is reported, never
-   dropped); `disclosure` (what a reviewer needs, as you did it: `domain`,
+   dropped); `disclosure` (what a reviewer needs, as you did it; a `survey_or_design`
+   states its own six fields instead, see "Workings, pits and other shapes":
+   `domain`,
    `sample_population`, `compositing`, `capping`, `metal_removed`,
    `declustering`, `transform`, `below_detection`, and `assumptions` and
    `limitations` as lists; for a shell also `cutoff`,

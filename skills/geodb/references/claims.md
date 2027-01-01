@@ -63,11 +63,15 @@ right to add data on the project. In order:
    corner shared by four claims is ONE stake naming all four in
    `land_holdings` (`"AB 12:2, AB 13:1"`: claim name, then the corner number).
 
-A dataset (several files rehearsed together) may carry `LandHolding` or
-`ClaimStake` members but never a `ClaimPackage`, which is always its own
-request; since the package needs its claims stored and every stake names the
-package, a new block is these three writes in this order, never its claims and
-stakes in one dataset.
+A new block goes as ONE dataset (several files rehearsed together): a
+`LandHolding`, a `ClaimPackage` (intent `create`; columns `name`,
+`description`, `land_holdings`) and a `ClaimStake` member land in that order,
+with one dry run, one yes and one Undo. The members land one at a time, not all
+or nothing: when a later one cannot land, the ones before it already have, and
+the answer says `stopped`, naming each. It also carries the dry run of what is
+left: send that, then the write after a new yes, to finish the block under the
+same write. One Undo removes all of it, finished or not. The same rows also land as three writes in
+this order.
 
 - **Which corner is Corner 1**, in this order of authority: the location
   notice's description, then the claim map, then the first vertex of the
@@ -105,9 +109,15 @@ stake, named by `id` or by `sequence_number` with `claim_package`:
   assignee (any crew can pick it up); Assigned keeps the staker already
   assigned on the web and is refused for a stake nobody is assigned to.
 - **A staked position** (`latitude` + `longitude`, with `epsg` when
-  projected; `date_staked` = when the work happened). Filling one onto a stake
+  projected). Filling one onto a stake
   that has none needs no reason and means Staked. A different position on a
   stake that already has one is a MOVE and needs a `reason`.
+- **When and by whom it was staked** (`date_staked`, `staked_by`), with or
+  without a position: the day the work happened. A row that stakes a stake
+  without a date is dated today, so ask for the date of past work first. On a
+  stake already Staked, either one corrects what is stored and needs a
+  `reason` (both go on the location notice; the old ones are kept). A future
+  date is refused.
 - **Reopening a Staked stake** needs a `reason`. Nothing is erased: the
   closed staking round keeps its date, staker, position and photos.
 - The status note (`status_notes`) and links to the project's own photos

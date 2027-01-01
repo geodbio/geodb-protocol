@@ -521,6 +521,207 @@ paths:
               schema:
                 type: integer
       x-geodb-extension: true
+  /api/v2/archaeology/:
+    get:
+      operationId: archaeology_list
+      description: |-
+        Historic features seen on the ground (an old cabin, a trash dump, an adit or a shaft), for a key that acts as a person.
+
+        Paged. Pass `modified_since` to fetch only what changed, and read `deleted_ids` to learn what was removed — that feed is how deletions reach you, since deleted rows simply stop appearing.
+
+        ⚠️ `modified_since` is DAY-granular: it returns everything changed on that day or later, so a repeated pull re-sends the current day's rows. Deduplicate by `id` rather than assuming a strict watermark.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: 'Rows per page: default 100, at most 500 (2,000 on `assay-results/`
+          and on `drill-samples/` rows without `expand=assay`, for an access grant).
+          A larger value is served at the cap and the envelope says so (`limit_clamped`).'
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+        description: 'scope=company: read every readable project of ONE company instead
+          of one project — `company=<id>` names it (a credential that reads one company
+          needs none; several companies and none named is `company_required`). Never
+          across companies. Each row carries `project_id`. Read-only.'
+      - in: query
+        name: project_id
+        schema:
+          type: string
+        description: Narrow to one project this credential can read, by its id. An
+          id that names no readable project is refused with `invalid_parameter` —
+          never an empty list.
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: 'Narrow to one project this credential can read, by its id or
+          its exact name (case does not matter). A value that names no readable project
+          is refused with `invalid_parameter` — never an empty list. The JSON natural
+          key some app endpoints take (`{"name": …, "company": …}`) is not a form
+          this parameter accepts: it is refused with `invalid_parameter` too — send
+          the id.'
+      - in: query
+        name: company_id
+        schema:
+          type: string
+        description: The company this read is about, by its id (see `company`).
+      - in: query
+        name: company
+        schema:
+          type: string
+        description: 'The company this read is about, by its id or its exact name
+          (case does not matter): a company-level table (laboratories, methods, standards,
+          QC types) answers that company; with `scope=company` a project-level list
+          answers every project of it this credential can read. A value that names
+          no company this credential can read is refused with `invalid_parameter`.'
+      - in: query
+        name: name
+        schema:
+          type: string
+        description: Exact record name (as stored, case-sensitive); several names
+          comma-separated. The quick way to find one record.
+      - in: query
+        name: uuid
+        schema:
+          type: string
+        description: Exact record uuid; several comma-separated. A structure, field
+          note or archaeology record is identified by its uuid (names repeat), so
+          this finds the ones you mean to write. A value that is not a UUID matches
+          nothing.
+      tags:
+      - Surface Geology
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedArchaeologyReadList'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      summary: List archaeology records
+      x-geodb-extension: true
+  /api/v2/archaeology/{id}/:
+    get:
+      operationId: archaeology_retrieve
+      description: Historic features seen on the ground (an old cabin, a trash dump,
+        an adit or a shaft), for a key that acts as a person.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Archaeology.
+        required: true
+      tags:
+      - Surface Geology
+      security:
+      - knoxApiToken: []
+      - GrantAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchaeologyRead'
+          description: ''
+        '400':
+          description: The request could not be understood (see `reason_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'No usable credential. `reason_code` distinguishes a revoked
+            grant from an expired, unknown or malformed one; the response carries
+            `WWW-Authenticate: Grant`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The credential is valid but not permitted this operation —
+            outside the grant surface, a write with a read-only grant, or outside
+            a room-pinned grant's room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such resource inside this credential's scope. A row in another
+            project is indistinguishable from one that does not exist, by design.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: The grant's request rate was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Sent on every throttled
+                response.
+              schema:
+                type: integer
+      summary: Get one of the archaeology records
+      x-geodb-extension: true
   /api/v2/assay-merge-settings/:
     get:
       operationId: assay_merge_settings_list
@@ -11721,9 +11922,10 @@ paths:
         name: uuid
         schema:
           type: string
-        description: Exact record uuid; several comma-separated. A structure or field
-          note is identified by its uuid (names repeat), so this finds the ones you
-          mean to write. A value that is not a UUID matches nothing.
+        description: Exact record uuid; several comma-separated. A structure, field
+          note or archaeology record is identified by its uuid (names repeat), so
+          this finds the ones you mean to write. A value that is not a UUID matches
+          nothing.
       tags:
       - Surface Geology
       security:
@@ -16328,7 +16530,7 @@ paths:
     get:
       operationId: photos_list
       description: |-
-        Project photographs with their locations and captions.
+        Project photographs with their locations and captions. Photographs of archaeology sites are left out for a key that does not act as a person.
 
         Paged. Pass `modified_since` to fetch only what changed, and read `deleted_ids` to learn what was removed — that feed is how deletions reach you, since deleted rows simply stop appearing.
 
@@ -16516,7 +16718,8 @@ paths:
   /api/v2/photos/{id}/:
     get:
       operationId: photos_retrieve
-      description: Project photographs with their locations and captions.
+      description: Project photographs with their locations and captions. Photographs
+        of archaeology sites are left out for a key that does not act as a person.
       parameters:
       - in: path
         name: id
@@ -18727,7 +18930,7 @@ paths:
     get:
       operationId: qaqc_verdicts_retrieve
       description: |-
-        geoDB judges every QC reading (standard, blank, duplicate) with ONE engine — the one behind each certificate's QAQC page. This returns its verdicts: one row per reading with `status` (`pass` / `warn` / `fail` / `unknown` — `unknown` means no acceptance criterion resolved, which is neither a pass nor a fail), the measured and expected values, the Z-score and bias for standards (null on a reading reported below detection — the -1 is not a number; `z_score_reason` says why and the verdict stands; null too on a reading the lab flagged OVER the method's upper limit, which is never judged: `over_range` says whether the ore-grade finish on the same sample is scored instead, named in `over_range_finish`, or the reading needs one), the detection-limit guard and the threshold that judged it (`threshold_source`, `threshold_reason`); plus, per certificate, the pass rates — each category counted `passed` / `warned` / `failed` (`failed` is fail verdicts only; a warn is not a pass, so `pass_rate` = passed over all three) — how many readings could be judged (`evaluability`) and the stored review decision (`approval`). Report these; never recompute a pass rate yourself — if you disagree with a verdict, say so and show why.
+        geoDB judges every QC reading (standard, blank, duplicate) with ONE engine — the one behind each certificate's QAQC page. This returns its verdicts: one row per reading with `status` (`pass` / `warn` / `fail` / `unknown` — `unknown` means no acceptance criterion resolved, which is neither a pass nor a fail), the measured and expected values, the Z-score and bias for standards (null on a reading reported below detection — the -1 is not a number; `z_score_reason` says why and the verdict stands; null too on a reading the lab flagged OVER the method's upper limit, which is never judged: `over_range` says whether the ore-grade finish on the same sample is scored instead, named in `over_range_finish`, or the reading needs one; and null when someone on the project chose not to score that standard for that method, `not_scored_reason` says who and why), the detection-limit guard and the threshold that judged it (`threshold_source`, `threshold_reason`); plus, per certificate, the pass rates — each category counted `passed` / `warned` / `failed` (`failed` is fail verdicts only; a warn is not a pass, so `pass_rate` = passed over all three) — how many readings could be judged (`evaluability`) and the stored review decision (`approval`). Report these; never recompute a pass rate yourself — if you disagree with a verdict, say so and show why.
 
         Without `certificate`, the project's most recent certificates are read (up to 25). Certificates whose QAQC review REJECTED them (or a re-assay SUPERSEDED them) are left out of that population by default and listed under `withheld.certificates` with the reason — so a pass rate here is a pass rate over the certificates in use. Name a certificate, or send `include_rejected=true`, to read one. `group_by=standard` summarises standards per CRM, element, method comparability and unit.
 
@@ -23014,9 +23217,10 @@ paths:
         name: uuid
         schema:
           type: string
-        description: Exact record uuid; several comma-separated. A structure or field
-          note is identified by its uuid (names repeat), so this finds the ones you
-          mean to write. A value that is not a UUID matches nothing.
+        description: Exact record uuid; several comma-separated. A structure, field
+          note or archaeology record is identified by its uuid (names repeat), so
+          this finds the ones you mean to write. A value that is not a UUID matches
+          nothing.
       tags:
       - Surface Geology
       security:
@@ -26212,6 +26416,264 @@ components:
         * `loi` - Loss on ignition
         * `ratio` - Ratio / index
         * `other` - Other
+    ArchaeologyRead:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+          description: The id a connected AI names this record by
+        name:
+          type: string
+          maxLength: 150
+        project:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: 'Natural key of the project: `{"name", "company"}`.'
+          readOnly: true
+        label:
+          type: string
+          nullable: true
+          maxLength: 150
+        feature_type:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ArchaeologyReadFeatureTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        latitude:
+          type: number
+          format: double
+          nullable: true
+          description: |-
+            ⚠️ NOT necessarily degrees. This is the ORIGINAL as-imported coordinate in the CRS named by `epsg`: for a projected CRS (UTM, State Plane, ...) `longitude` holds the EASTING and `latitude` holds the NORTHING. The values are true WGS84 degrees only when `epsg` is 4326.
+
+            The field names are historical and are kept for continuity. For an unambiguous form of the same values, read `source_coordinate`; for WGS84, read `geometry` (EWKT) or `geometry_geojson`.
+        longitude:
+          type: number
+          format: double
+          nullable: true
+          description: |-
+            ⚠️ NOT necessarily degrees. This is the ORIGINAL as-imported coordinate in the CRS named by `epsg`: for a projected CRS (UTM, State Plane, ...) `longitude` holds the EASTING and `latitude` holds the NORTHING. The values are true WGS84 degrees only when `epsg` is 4326.
+
+            The field names are historical and are kept for continuity. For an unambiguous form of the same values, read `source_coordinate`; for WGS84, read `geometry` (EWKT) or `geometry_geojson`.
+        epsg:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+          description: EPSG code of the coordinate reference system that `latitude`,
+            `longitude` and `source_coordinate` are expressed in — the CRS the data
+            was imported in, preserved rather than normalised. Interpret those values
+            against this code; they are degrees only when it is 4326. The derived
+            WGS84 form is always in `geometry` / `geometry_geojson`.
+        elevation:
+          type: number
+          format: double
+          nullable: true
+          description: Elevation, in the record's `elevation_units` where it carries
+            one, else in its `length_units`. On a collar, see `elevation_source` for
+            whether it was surveyed, taken from a DEM, or entered by hand.
+        length_units:
+          $ref: '#/components/schemas/LengthUnitsEnum'
+          description: 'A label on the record: `M` or `FT`. It is never the unit of
+            the numbers: every depth, length and elevation is stored and read in METRES
+            whatever the label says.'
+        xy_units:
+          type: string
+          nullable: true
+          description: Get XY units for original coordinates (degrees, meters, feet,
+            us-feet).
+          readOnly: true
+        crs_easting:
+          type: number
+          format: double
+          nullable: true
+          description: |-
+            A DERIVED copy of the coordinate, reprojected into the PROJECT's
+            CRS (`crs_epsg`, units `crs_xy_units`) — not the original. The original
+            is `source_coordinate` (or `longitude`/`latitude` with `epsg`). On a
+            project with no CRS set this falls back to WGS84 degrees
+            (`crs_xy_units: degrees`).
+          readOnly: true
+        crs_northing:
+          type: number
+          format: double
+          nullable: true
+          description: |-
+            The northing (Y) of the DERIVED copy in the PROJECT's CRS — see
+            `crs_easting`. Never the original coordinate.
+          readOnly: true
+        crs_elevation:
+          type: number
+          format: double
+          nullable: true
+          description: |-
+            Elevation of the DERIVED copy in the PROJECT's CRS, in
+            `crs_elevation_units` — see `crs_easting`.
+          readOnly: true
+        crs_epsg:
+          type: integer
+          nullable: true
+          description: |-
+            EPSG code of the PROJECT's CRS the `crs_*` copy is reprojected into
+            (4326 when the project has none) — not the record's own `epsg`.
+          readOnly: true
+        crs_xy_units:
+          type: string
+          nullable: true
+          description: Get project CRS XY units (degrees, meters, feet, us-feet).
+          readOnly: true
+        crs_elevation_units:
+          type: string
+          nullable: true
+          description: Get project CRS elevation units (M or FT).
+          readOnly: true
+        proj4_easting:
+          type: number
+          format: double
+          nullable: true
+          description: Get local grid easting (X coordinate in custom Proj4 CRS).
+          readOnly: true
+        proj4_northing:
+          type: number
+          format: double
+          nullable: true
+          description: Get local grid northing (Y coordinate in custom Proj4 CRS).
+          readOnly: true
+        proj4_elevation:
+          type: number
+          format: double
+          nullable: true
+          description: Get local grid elevation (Z coordinate in custom Proj4 CRS).
+          readOnly: true
+        proj4_string:
+          type: string
+          nullable: true
+          description: Get project's Proj4 definition string.
+          readOnly: true
+        proj4_xy_units:
+          type: string
+          nullable: true
+          description: Get Proj4 local grid XY units (usually 'meters').
+          readOnly: true
+        proj4_elevation_units:
+          type: string
+          nullable: true
+          description: Get Proj4 local grid elevation units (M or FT).
+          readOnly: true
+        date_collected:
+          type: string
+          format: date
+          nullable: true
+        collected_by:
+          type: string
+          nullable: true
+          maxLength: 50
+        notes:
+          type: string
+          nullable: true
+        geometry:
+          type: string
+          readOnly: true
+          nullable: true
+          description: |-
+            The derived WGS84 location as an EWKT string: `SRID=4326;POINT Z (lon lat elev)` — longitude first, then latitude, then elevation in metres (`POINT` without `Z` when no elevation is recorded). Always EPSG 4326, whatever `epsg` says.
+
+            This is the reprojected value. The original coordinate the customer supplied is `source_coordinate`. For a parsed object rather than a string, read `geometry_geojson`.
+        images:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: Attached records, each as an object carrying its id, its natural
+            key and display metadata. Soft-deleted attachments are omitted.
+          readOnly: true
+        source_coordinate:
+          allOf:
+          - $ref: '#/components/schemas/SourceCoordinate'
+          nullable: true
+          readOnly: true
+        geometry_geojson:
+          allOf:
+          - $ref: '#/components/schemas/GeoJSONPoint'
+          nullable: true
+          readOnly: true
+        project_id:
+          type: integer
+          readOnly: true
+          description: The project this record is in (a credential may read several;
+            GET /api/v2/grant-context/ names them).
+        data_warnings:
+          type: array
+          readOnly: true
+          items:
+            $ref: '#/components/schemas/DataWarning'
+          description: Present only when this stored row has a problem geoDB can recognise
+            (an upside-down interval, a dip past 90°, coordinates with no CRS…). The
+            row is returned exactly as stored — never fixed or hidden; correct it
+            with an update.
+        coordinate_system_metadata:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: The project's coordinate-system settings (declared EPSG, optional
+            local-grid proj4 string, units). Present on every record whose model carries
+            a location. Advisory metadata for clients that reproject; the per-record
+            CRS is always the record's own `epsg`.
+      required:
+      - crs_easting
+      - crs_elevation
+      - crs_elevation_units
+      - crs_epsg
+      - crs_northing
+      - crs_xy_units
+      - geometry
+      - geometry_geojson
+      - id
+      - images
+      - name
+      - proj4_easting
+      - proj4_elevation
+      - proj4_elevation_units
+      - proj4_northing
+      - proj4_string
+      - proj4_xy_units
+      - project
+      - source_coordinate
+      - uuid
+      - xy_units
+      patternProperties:
+        ^cf_[a-z0-9_]+$:
+          description: 'Custom field. Any number of `cf_*` keys may be present: they
+            are the project''s user-defined fields, flattened to top level. The set
+            of keys and their types vary BY PROJECT and BY MODEL — discover them at
+            `/api/v2/model-schemas/?project_id=<id>`, never by assuming a fixed set.
+            Values are whatever the customer stored (string, number, boolean or null).
+            Calculated custom fields appear under the same prefix and are read-only.'
+      additionalProperties: false
+    ArchaeologyReadFeatureTypeEnum:
+      enum:
+      - CB
+      - TD
+      - CA
+      - OA
+      - CS
+      - OS
+      - OT
+      type: string
+      description: |-
+        * `CB` - Cabin
+        * `TD` - Trash Dump
+        * `CA` - Collapsed Adit
+        * `OA` - Open Adit
+        * `CS` - Collapsed Shaft
+        * `OS` - Open Shaft
+        * `OT` - Other
     AssayMergeSettingsRead:
       type: object
       properties:
@@ -27632,6 +28094,14 @@ components:
           readOnly: true
           description: The project this record is in (a credential may read several;
             GET /api/v2/grant-context/ names them).
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
       required:
       - alt_certificate_numbers
       - analysis_date
@@ -32449,6 +32919,14 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
         data_warnings:
           type: array
           readOnly: true
@@ -34101,6 +34579,7 @@ components:
             * `point_samples` - point_samples
             * `qc_samples` - qc_samples
             * `geophysical_surveys` - geophysical_surveys
+            * `archaeology` - archaeology
             * `vector_features` - vector_features
             * `assay_results` - assay_results
         format:
@@ -34162,7 +34641,7 @@ components:
           description: 'Add a `sources` text column: the document, pages and kind
             each record was taken from, and whether that was checked (`drill_collars`,
             `drill_surveys`, `drill_lithology`, `drill_alteration`, `drill_custom_intervals`,
-            `point_samples`). Left out by default.'
+            `point_samples`, `drill_samples`). Left out by default.'
         source_type:
           type: string
           minLength: 1
@@ -34377,36 +34856,6 @@ components:
       - rows_total
       - state
       additionalProperties: false
-    FeatureTypeEnum:
-      enum:
-      - FT
-      - BD
-      - FL
-      - LN
-      - SZ
-      - VN
-      - JT
-      - MB
-      - CB
-      - CT
-      - FX
-      - AP
-      - OT
-      type: string
-      description: |-
-        * `FT` - Fault
-        * `BD` - Bedding
-        * `FL` - Foliation
-        * `LN` - Lineation
-        * `SZ` - Shear Zone
-        * `VN` - Vein
-        * `JT` - Joint
-        * `MB` - Matrix Supported Breccia
-        * `CB` - Clast Supported Breccia
-        * `CT` - Contact
-        * `FX` - Fold Axis
-        * `AP` - Axial Plane
-        * `OT` - Other
     FeedbackDuplicate:
       type: object
       properties:
@@ -37132,6 +37581,7 @@ components:
       - point_samples
       - qc_samples
       - geophysical_surveys
+      - archaeology
       - vector_features
       - assay_results
       type: string
@@ -37153,6 +37603,7 @@ components:
         * `point_samples` - point_samples
         * `qc_samples` - qc_samples
         * `geophysical_surveys` - geophysical_surveys
+        * `archaeology` - archaeology
         * `vector_features` - vector_features
         * `assay_results` - assay_results
     ModelRuns:
@@ -37241,7 +37692,7 @@ components:
         * `DrillPhoto` — records served by `/api/v2/drill-photos/`
         * `PointSample` — records served by `/api/v2/point-samples/`
         * `LandHolding` — records served by `/api/v2/landholdings/`
-        * `Archaeology` — carries custom fields, but is not readable with an access grant
+        * `Archaeology` — records served by `/api/v2/archaeology/`
         * `FieldNote` — records served by `/api/v2/field-notes/`
         * `Structure` — records served by `/api/v2/structures/`
         * `Assay` — records served by `/api/v2/assays/`
@@ -37368,6 +37819,54 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AlterationRead'
+        modified_since_applied:
+          type: string
+          nullable: true
+          description: Echo of the `modified_since` value applied. Present only when
+            the request sent `modified_since`.
+        limit_clamped:
+          type: object
+          description: 'Present only when the request asked for more rows per page
+            than this list serves: `asked` is the `limit` sent, `served` the page
+            size used (500; 2,000 on `assay-results/` and on `drill-samples/` rows
+            without `expand=assay`). Page on with `next`, or by `offset` in steps
+            of `served`.'
+          properties:
+            asked:
+              type: integer
+            served:
+              type: integer
+          required:
+          - asked
+          - served
+      additionalProperties: false
+    PaginatedArchaeologyReadList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+          nullable: true
+          description: Total rows the list answers. Null when the request sent `skip_count=1`,
+            and on `assay-results/` pages after the first (read the total from the
+            first page).
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchaeologyRead'
         modified_since_applied:
           type: string
           nullable: true
@@ -43432,6 +43931,14 @@ components:
           readOnly: true
           description: The project this record is in (a credential may read several;
             GET /api/v2/grant-context/ names them).
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
       required:
       - category
       - claim_package_info
@@ -46675,7 +47182,7 @@ components:
         feature_type:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/FeatureTypeEnum'
+          - $ref: '#/components/schemas/StructureReadFeatureTypeEnum'
           - $ref: '#/components/schemas/BlankEnum'
         lithology:
           type: integer
@@ -46925,6 +47432,36 @@ components:
             Values are whatever the customer stored (string, number, boolean or null).
             Calculated custom fields appear under the same prefix and are read-only.'
       additionalProperties: false
+    StructureReadFeatureTypeEnum:
+      enum:
+      - FT
+      - BD
+      - FL
+      - LN
+      - SZ
+      - VN
+      - JT
+      - MB
+      - CB
+      - CT
+      - FX
+      - AP
+      - OT
+      type: string
+      description: |-
+        * `FT` - Fault
+        * `BD` - Bedding
+        * `FL` - Foliation
+        * `LN` - Lineation
+        * `SZ` - Shear Zone
+        * `VN` - Vein
+        * `JT` - Joint
+        * `MB` - Matrix Supported Breccia
+        * `CB` - Clast Supported Breccia
+        * `CT` - Contact
+        * `FX` - Fold Axis
+        * `AP` - Axial Plane
+        * `OT` - Other
     SubmittalPackage:
       type: object
       properties:
@@ -49320,6 +49857,14 @@ components:
             member" when no name is on file; "geoDB staff" for a geoDB staff account;
             null when no one is on file. Sent only to a person''s own connection:
             null on an organisation key. Never an email. Not sent on `compact=1` rows.'
+        sources:
+          type: array
+          readOnly: true
+          items:
+            type: object
+          description: 'Which pages of which document this record was taken from:
+            the rows of `source-references/`. Sent on this one-record read only, never
+            on a list row.'
       required:
       - id
       - name

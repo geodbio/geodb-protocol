@@ -122,7 +122,8 @@ itself.
      a job already loaded: `assays/?project=<id>&certificate=<job>`.
    - `methods/?project=<id>`: each method's elements, units and detection
      limits, against the reports (a different unit or a missing limit is the
-     user's call).
+     user's call; a trace element reported in percent belongs in ppm: guide
+     topic `assay-values`, its section on trace results).
    - `laboratories/` and `standards/` (the reference materials the QC rows
      name), each with `include_trashed=true`.
    - A job billed to another client or project (the report's header says):

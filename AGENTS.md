@@ -744,7 +744,8 @@ in that record's own project, and to a company's `Standard` (a CRM's
 certificate or datapack) or `ScheduleOfFees` from any project of that company
 when the person may edit that record (every reader of the record then sees
 the file). A project file —
-raster, DEM, geophysics grid, GeoPackage, archive, 3D mesh (.glb), up to 250 MB —
+raster, DEM, geophysics grid, GeoPackage, archive, 3D mesh (.glb, any shape), up to 250 MB, or
+a block-model file (.csv, .parquet, .omf) up to 5 GB —
 goes in blocks straight to STORAGE (`describe/ProjectFile/`;
 `upload_project_file`): a sandbox that may reach only the API host cannot send
 it — run it from the user's machine, allow the storage host, or have the user
@@ -780,7 +781,10 @@ together as ONE dataset, not written as many batches: upload one CSV per record
 type as a document, POST `records/` with `"model": "Dataset"` and `"dry_run":
 true` naming them (`describe/Dataset/` is the contract; geodb-client 0.3.5+
 `validate_dataset`), show the user the answer, then send its `write` body after
-their yes: one Undo covers the whole dataset. Never rebuild the project locally
+their yes: one Undo covers the whole dataset. A member (or the request) with
+`intent` `update` changes only the columns its file carries on many existing
+records under that one Undo (`update_models` in the contract; name each row by
+`id`). Never rebuild the project locally
 to check a load; the dry run is the authority. The guide topic
 `working-efficiently` walks through a lab-certificate load.
 
@@ -1079,7 +1083,7 @@ to do. `offending` names the thing at fault when there is one. Branch on
 | `ambiguous_nd` | 400 | no | The result is "N.D." (or "N/D"), which can mean not detected or not determined; nothing was stored for it. | N.D. can mean not detected or not determined — ask the user: not detected → send BDL; not determined → leave the value out. |
 | `api_write_too_large` | 400 | no | An api_write body is larger than 256 KB, the most a connector call carries. | Split the records into smaller batches, or write from your own sandbox with a session key, or upload the file in geoDB. |
 | `assay_config_required` | 400 | no | A composite read needs the assay range configuration whose compositing interval and merge settings it applies (assay_config_id). | List the project's configurations with GET /api/v2/assay-range-configurations/?project=<id> (each `id` is an assay_config_id; `enable_compositing` says which composite), then resend with assay_config_id=<id>. |
-| `batch_too_large` | 400 | no | More records than one request may carry (the limit is in `offending.limit`). | Split the records into batches of at most the limit and send each batch as its own request. |
+| `batch_too_large` | 400 | no | More records than one request may carry (the limit is in `offending.limit`). | Split the records into batches of at most the limit and send each batch as its own request (each has its own undo), or send them as one Dataset (records/describe/Dataset/: create, upsert or update), which has one undo. |
 | `block_model_bad_coordinates` | 400 | no | (per row) A block centroid column holds a blank or a value that is not a number. | Fix or remove the rows with no centroid, upload the file again and draw that file. |
 | `block_model_columns` | 400 | no | (per row) The block model's columns could not be read: no column was found for the block centroid's X, Y or Z or for the block size, a named column is not in the file, two columns share a name, or the file has no rows. `offending.columns` lists the file's columns. | Name the columns: `columns` {x, y, z, dx, dy, dz} with the file's own column names, or give `block_size` [dx, dy, dz] when the file states no size. |
 | `block_model_duplicate_cells` | 400 | no | (per row) Two or more rows fall in the same grid cell, or (a sub-blocked model) two blocks overlap: the same blocks twice, or a parent block AND its sub-blocks. A model drawn at true size is checked exactly; one drawn regularised (see `block_model_regularised`) is refused for the same block twice or a parent whose blocks hold more than its volume, but two blocks that overlap only in part without overfilling their parent are not detected there. | Export one row per parent block (regularised), upload it and draw that file. |
